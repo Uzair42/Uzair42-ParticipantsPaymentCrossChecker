@@ -7,16 +7,17 @@ import { trpc } from "@/lib/trpc";
 import { Loader2, Download, AlertCircle, CheckCircle2, Clock, XCircle } from "lucide-react";
 import { useAuth } from "@/_core/hooks/useAuth";
 import { useLocation } from "wouter";
+import { InvitationCard } from "@/components/InvitationCard";
 
 export default function ParticipantDashboard() {
   const { user } = useAuth();
   const [, navigate] = useLocation();
   const [isDownloading, setIsDownloading] = useState(false);
+  const [showInvitation, setShowInvitation] = useState(false);
 
   const profileQuery = trpc.participant.getProfile.useQuery();
   const paymentStatusQuery = trpc.participant.getPaymentStatus.useQuery();
   const invitationCardQuery = trpc.participant.getInvitationCard.useQuery();
-  const downloadCardQuery = trpc.participant.downloadCard.useQuery;
 
   if (profileQuery.isLoading || paymentStatusQuery.isLoading) {
     return (
