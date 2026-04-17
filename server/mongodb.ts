@@ -1,0 +1,302 @@
+import { MongoClient, Db, ObjectId } from "mongodb";
+
+let cachedClient: MongoClient | null = null;
+let cachedDb: Db | null = null;
+
+export async function connectToDatabase(): Promise<{ client: MongoClient; db: Db }> {
+  if (cachedClient && cachedDb) {
+    return { client: cachedClient, db: cachedDb };
+  }
+
+  const mongoUri = process.env.MONGODB_URI;
+  if (!mongoUri) {
+    throw new Error("MONGODB_URI environment variable is not set");
+  }
+
+  try {
+    const client = new MongoClient(mongoUri);
+    await client.connect();
+
+    const db = client.db("event_payment_verification");
+
+    // Create indexes for better query performance
+    await createIndexes(db);
+
+    cachedClient = client;
+    cachedDb = db;
+
+    console.log("[MongoDB] Connected successfully");
+    return { client, db };
+  } catch (error) {
+    console.error("[MongoDB] Connection failed:", error);
+    throw error;
+  }
+}
+
+async function createIndexes(db: Db): Promise<void> {
+  try {
+    // Users collection indexes
+    await db.collection("users").createIndex({ openId: 1 }, { unique: true });
+    await db.collection("users").createIndex({ email: 1 }, { unique: true });
+    await db.collection("users").createIndex({ role: 1 });
+
+    // Participants collection indexes
+    await db.collection("participants").createIndex({ userId: 1 }, { unique: true });
+    await db.collection("participants").createIndex({ rollNumber: 1 });
+
+    // PaymentSubmissions collection indexes
+    await db.collection("paymentSubmissions").createIndex({ participantId: 1 });
+    await db.collection("paymentSubmissions").createIndex({ status: 1 });
+    await db.collection("paymentSubmissions").createIndex({ createdAt: -1 });
+    await db.collection("paymentSubmissions").createIndex({ verifiedBy: 1 });
+
+    // InvitationCards collection indexes
+    await db.collection("invitationCards").createIndex({ participantId: 1 }, { unique: true });
+    await db.collection("invitationCards").createIndex({ qrCodeData: 1 }, { unique: true });
+
+    console.log("[MongoDB] Indexes created successfully");
+  } catch (error) {
+    console.error("[MongoDB] Index creation failed:", error);
+    // Don't throw - indexes might already exist
+  }
+}
+
+export async function getDb(): Promise<Db> {
+  if (!cachedDb) {
+    const { db } = await connectToDatabase();
+    return db;
+  }
+  return cachedDb;
+}
+
+// Type definitions for collections
+
+export interface User {
+  _id?: ObjectId;
+  openId: string;
+  email: string;
+  name: string;
+  phone?: string;
+  role: "admin" | "participant";
+  createdAt: Date;
+  updatedAt: Date;
+  lastSignedIn: Date;
+}
+
+export interface Participant {
+  _id?: ObjectId;
+  userId: ObjectId;
+  name: string;
+  email: string;
+  phone: string;
+  rollNumber: string;
+  semester: "2" | "4" | "6" | "8" | "ADP";
+  shift: "morning" | "evening";
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+export interface PaymentSubmission {
+  _id?: ObjectId;
+  participantId: ObjectId;
+  screenshotUrl: string;
+  screenshotCloudinaryKey: string;
+  accountName: string;
+  accountNumber: string;
+  paymentMethod: "JazzCash" | "EasyPaisa" | "Allied Bank" | "Other";
+  status: "pending" | "approved" | "rejected";
+  adminNotes?: string;
+  verifiedBy?: ObjectId;
+  verifiedAt?: Date;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+export interface InvitationCard {
+  _id?: ObjectId;
+  participantId: ObjectId;
+  paymentSubmissionId: ObjectId;
+  qrCodeData: string;
+  cardGeneratedAt: Date;
+  downloadedAt?: Date;
+  createdAt: Date;
+}
+
+// Database helper functions
+
+export async function upsertUser(user: Omit<User, "_id" | "createdAt" | "updatedAt">): Promise<User> {
+  const db = await getDb();
+  const now = new Date();
+
+  const result = await db.collection("users").findOneAndUpdate(
+    { openId: user.openId },
+    {
+      $set: {
+        ...user,
+        updatedAt: now,
+      },
+      $setOnInsert: {
+        createdAt: now,
+      },
+    },
+    { upsert: true, returnDocument: "after" }
+  );
+
+  if (!result || !result.value) {
+    throw new Error("Failed to upsert user");
+  }
+
+  return result.value as User;
+}
+
+export async function getUserByOpenId(openId: string): Promise<User | null> {
+  const db = await getDb();
+  return db.collection("users").findOne({ openId }) as Promise<User | null>;
+}
+
+export async function getUserById(id: ObjectId): Promise<User | null> {
+  const db = await getDb();
+  return db.collection("users").findOne({ _id: id }) as Promise<User | null>;
+}
+
+export async function getParticipantByUserId(userId: ObjectId): Promise<Participant | null> {
+  const db = await getDb();
+  return db.collection("participants").findOne({ userId }) as Promise<Participant | null>;
+}
+
+export async function createParticipant(participant: Omit<Participant, "_id" | "createdAt" | "updatedAt">): Promise<Participant> {
+  const db = await getDb();
+  const now = new Date();
+
+  const result = await db.collection("participants").insertOne({
+    ...participant,
+    createdAt: now,
+    updatedAt: now,
+  });
+
+  return {
+    _id: result.insertedId,
+    ...participant,
+    createdAt: now,
+    updatedAt: now,
+  };
+}
+
+export async function createPaymentSubmission(submission: Omit<PaymentSubmission, "_id" | "createdAt" | "updatedAt">): Promise<PaymentSubmission> {
+  const db = await getDb();
+  const now = new Date();
+
+  const result = await db.collection("paymentSubmissions").insertOne({
+    ...submission,
+    createdAt: now,
+    updatedAt: now,
+  });
+
+  if (!result.insertedId) {
+    throw new Error("Failed to create payment submission");
+  }
+
+  return {
+    _id: result.insertedId,
+    ...submission,
+    createdAt: now,
+    updatedAt: now,
+  };
+}
+
+export async function getPaymentSubmissionById(id: ObjectId): Promise<PaymentSubmission | null> {
+  const db = await getDb();
+  return db.collection("paymentSubmissions").findOne({ _id: id }) as Promise<PaymentSubmission | null>;
+}
+
+export async function getPaymentSubmissionByParticipantId(participantId: ObjectId): Promise<PaymentSubmission | null> {
+  const db = await getDb();
+  return db
+    .collection("paymentSubmissions")
+    .findOne({ participantId }, { sort: { createdAt: -1 } }) as Promise<PaymentSubmission | null>;
+}
+
+export async function getAllPaymentSubmissions(limit: number = 50, skip: number = 0): Promise<PaymentSubmission[]> {
+  const db = await getDb();
+  return db
+    .collection("paymentSubmissions")
+    .find({})
+    .sort({ createdAt: -1 })
+    .limit(limit)
+    .skip(skip)
+    .toArray() as Promise<PaymentSubmission[]>;
+}
+
+export async function getPaymentSubmissionsByStatus(status: "pending" | "approved" | "rejected"): Promise<PaymentSubmission[]> {
+  const db = await getDb();
+  return db
+    .collection("paymentSubmissions")
+    .find({ status })
+    .sort({ createdAt: -1 })
+    .toArray() as Promise<PaymentSubmission[]>;
+}
+
+export async function updatePaymentSubmission(
+  id: ObjectId,
+  updates: Partial<Omit<PaymentSubmission, "_id" | "createdAt">>
+): Promise<PaymentSubmission | null> {
+  const db = await getDb();
+  const result = await db.collection("paymentSubmissions").findOneAndUpdate(
+    { _id: id },
+    {
+      $set: {
+        ...updates,
+        updatedAt: new Date(),
+      },
+    },
+    { returnDocument: "after" }
+  );
+
+  return result && result.value ? (result.value as PaymentSubmission) : null;
+}
+
+export async function createInvitationCard(card: Omit<InvitationCard, "_id" | "createdAt">): Promise<InvitationCard> {
+  const db = await getDb();
+  const now = new Date();
+
+  const result = await db.collection("invitationCards").insertOne({
+    ...card,
+    createdAt: now,
+  });
+
+  if (!result.insertedId) {
+    throw new Error("Failed to create invitation card");
+  }
+
+  return {
+    _id: result.insertedId,
+    ...card,
+    createdAt: now,
+  };
+}
+
+export async function getInvitationCardByParticipantId(participantId: ObjectId): Promise<InvitationCard | null> {
+  const db = await getDb();
+  return db.collection("invitationCards").findOne({ participantId }) as Promise<InvitationCard | null>;
+}
+
+export async function getAllAdmins(): Promise<User[]> {
+  const db = await getDb();
+  return db.collection("users").find({ role: "admin" }).toArray() as Promise<User[]>;
+}
+
+export async function promoteUserToAdmin(userId: ObjectId): Promise<User | null> {
+  const db = await getDb();
+  const result = await db.collection("users").findOneAndUpdate(
+    { _id: userId },
+    {
+      $set: {
+        role: "admin",
+        updatedAt: new Date(),
+      },
+    },
+    { returnDocument: "after" }
+  );
+
+  return result && result.value ? (result.value as User) : null;
+}
