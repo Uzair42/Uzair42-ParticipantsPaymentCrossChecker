@@ -10,6 +10,7 @@ import {
   Participant,
   PaymentSubmission,
   InvitationCard,
+  getDb,
 } from "../mongodb";
 import { uploadFile, validateFile } from "../cloudinary";
 import { sendPaymentApprovalEmail, sendPaymentRejectionEmail } from "../email";
@@ -18,15 +19,6 @@ import { ObjectId } from "mongodb";
 const PAYMENT_METHODS = z.enum(["JazzCash", "EasyPaisa", "Allied Bank", "Other"]);
 const SEMESTERS = z.enum(["2", "4", "6", "8", "ADP"]);
 const SHIFTS = z.enum(["morning", "evening"]);
-
-// Helper to convert user ID to ObjectId
-function getUserObjectId(userId: string | number | ObjectId | undefined): ObjectId {
-  if (!userId) throw new Error("User ID is required");
-  if (userId instanceof ObjectId) return userId;
-  if (typeof userId === "string") return new ObjectId(userId);
-  // If it's a number, convert to string first
-  return new ObjectId(String(userId));
-}
 
 export const participantRouter = router({
   /**
@@ -49,10 +41,32 @@ export const participantRouter = router({
       }
 
       try {
-        const userId = getUserObjectId(ctx.user.id);
+        const db = await getDb();
+        
+        // Get or create user in MongoDB using openId
+        let user = await db.collection("users").findOne({ openId: ctx.user.openId });
+        
+        if (!user) {
+          // Create user document if it doesn't exist
+          const result = await db.collection("users").insertOne({
+            openId: ctx.user.openId,
+            email: ctx.user.email,
+            name: ctx.user.name,
+            role: ctx.user.role || "participant",
+            loginMethod: ctx.user.loginMethod,
+            createdAt: new Date(),
+            updatedAt: new Date(),
+            lastSignedIn: new Date(),
+          });
+          user = { _id: result.insertedId, openId: ctx.user.openId } as any;
+        }
+
+        if (!user || !user._id) {
+          throw new Error("Failed to get or create user");
+        }
 
         // Check if participant already exists
-        const existingParticipant = await getParticipantByUserId(userId);
+        const existingParticipant = await getParticipantByUserId(user._id);
 
         if (existingParticipant) {
           return {
@@ -64,7 +78,7 @@ export const participantRouter = router({
 
         // Create new participant
         const participant = await createParticipant({
-          userId,
+          userId: user._id!,
           name: input.name,
           email: input.email,
           phone: input.phone,
@@ -92,8 +106,15 @@ export const participantRouter = router({
     }
 
     try {
-      const userId = getUserObjectId(ctx.user.id);
-      const participant = await getParticipantByUserId(userId);
+      const db = await getDb();
+      
+      // Get user by openId
+      const user = await db.collection("users").findOne({ openId: ctx.user.openId });
+      if (!user?._id) {
+        return null;
+      }
+
+      const participant = await getParticipantByUserId(user._id);
 
       if (!participant) {
         return null;
@@ -125,10 +146,31 @@ export const participantRouter = router({
       }
 
       try {
-        const userId = getUserObjectId(ctx.user.id);
+        const db = await getDb();
+        
+        // Get user by openId
+        let user = await db.collection("users").findOne({ openId: ctx.user.openId });
+        
+        if (!user) {
+          const result = await db.collection("users").insertOne({
+            openId: ctx.user.openId,
+            email: ctx.user.email,
+            name: ctx.user.name,
+            role: ctx.user.role || "participant",
+            loginMethod: ctx.user.loginMethod,
+            createdAt: new Date(),
+            updatedAt: new Date(),
+            lastSignedIn: new Date(),
+          });
+          user = { _id: result.insertedId, openId: ctx.user.openId } as any;
+        }
+
+        if (!user || !user._id) {
+          throw new Error("Failed to get or create user");
+        }
 
         // Get participant
-        const participant = await getParticipantByUserId(userId);
+        const participant = await getParticipantByUserId(user._id);
 
         if (!participant || !participant._id) {
           throw new Error("Participant not registered");
@@ -212,8 +254,15 @@ export const participantRouter = router({
     }
 
     try {
-      const userId = getUserObjectId(ctx.user.id);
-      const participant = await getParticipantByUserId(userId);
+      const db = await getDb();
+      
+      // Get user by openId
+      const user = await db.collection("users").findOne({ openId: ctx.user.openId });
+      if (!user?._id) {
+        return null;
+      }
+
+      const participant = await getParticipantByUserId(user._id);
 
       if (!participant || !participant._id) {
         return null;
@@ -247,8 +296,15 @@ export const participantRouter = router({
     }
 
     try {
-      const userId = getUserObjectId(ctx.user.id);
-      const participant = await getParticipantByUserId(userId);
+      const db = await getDb();
+      
+      // Get user by openId
+      const user = await db.collection("users").findOne({ openId: ctx.user.openId });
+      if (!user?._id) {
+        return null;
+      }
+
+      const participant = await getParticipantByUserId(user._id);
 
       if (!participant || !participant._id) {
         return null;
@@ -286,8 +342,15 @@ export const participantRouter = router({
       }
 
       try {
-        const userId = getUserObjectId(ctx.user.id);
-        const participant = await getParticipantByUserId(userId);
+        const db = await getDb();
+        
+        // Get user by openId
+        const user = await db.collection("users").findOne({ openId: ctx.user.openId });
+        if (!user?._id) {
+          throw new Error("User not found");
+        }
+
+        const participant = await getParticipantByUserId(user._id);
 
         if (!participant || !participant._id) {
           throw new Error("Participant not found");
