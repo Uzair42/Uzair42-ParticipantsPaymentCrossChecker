@@ -1,4 +1,5 @@
 import { MongoClient, Db, ObjectId } from "mongodb";
+import { ENV } from "./_core/env";
 
 let cachedClient: MongoClient | null = null;
 let cachedDb: Db | null = null;
@@ -8,9 +9,9 @@ export async function connectToDatabase(): Promise<{ client: MongoClient; db: Db
     return { client: cachedClient, db: cachedDb };
   }
 
-  const mongoUri = process.env.MONGODB_URI;
+  const mongoUri = process.env.MONGODB_URI || process.env.DATABASE_URL;
   if (!mongoUri) {
-    throw new Error("MONGODB_URI environment variable is not set");
+    throw new Error("MONGODB_URI or DATABASE_URL environment variable is not set");
   }
 
   try {
@@ -78,6 +79,8 @@ export interface User {
   name: string;
   phone?: string;
   role: "admin" | "participant";
+  hashedPassword?: string;
+  loginMethod?: string;
   createdAt: Date;
   updatedAt: Date;
   lastSignedIn: Date;
@@ -124,20 +127,39 @@ export interface InvitationCard {
 
 // Database helper functions
 
-export async function upsertUser(user: Omit<User, "_id" | "createdAt" | "updatedAt">): Promise<User> {
+export async function upsertUser(user: Partial<Omit<User, "_id" | "createdAt" | "updatedAt">> & { openId: string }): Promise<User> {
   const db = await getDb();
   const now = new Date();
+
+  // Determine user role logic
+  let finalRole = user.role;
+  if (!finalRole) {
+    if (user.openId === ENV.ownerOpenId || user.email === ENV.ownerOpenId) {
+      finalRole = "admin";
+    } else {
+      finalRole = "participant";
+    }
+  }
+
+  // Ensure role defaults on insert if not provided, or forces admin if matches owner
+  const setOnInsert = {
+    createdAt: now,
+    role: finalRole
+  };
+  
+  const updatePayload = { ...user };
+  if (finalRole === "admin") {
+     updatePayload.role = "admin";
+  }
 
   const result = await db.collection("users").findOneAndUpdate(
     { openId: user.openId },
     {
       $set: {
-        ...user,
+        ...updatePayload,
         updatedAt: now,
       },
-      $setOnInsert: {
-        createdAt: now,
-      },
+      $setOnInsert: setOnInsert,
     },
     { upsert: true, returnDocument: "after" }
   );
@@ -152,6 +174,11 @@ export async function upsertUser(user: Omit<User, "_id" | "createdAt" | "updated
 export async function getUserByOpenId(openId: string): Promise<User | null> {
   const db = await getDb();
   return db.collection("users").findOne({ openId }) as Promise<User | null>;
+}
+
+export async function getUserByEmail(email: string): Promise<User | null> {
+  const db = await getDb();
+  return db.collection("users").findOne({ email }) as Promise<User | null>;
 }
 
 export async function getUserById(id: ObjectId): Promise<User | null> {
