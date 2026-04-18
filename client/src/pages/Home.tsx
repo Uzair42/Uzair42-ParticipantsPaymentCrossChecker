@@ -82,7 +82,7 @@ export default function Home() {
                     variant="outline"
                     className="px-8 py-6 text-lg rounded-lg border-2 border-slate-300 bg-white"
                   >
-                    Staff / Admin Login
+                    Admin Login
                   </Button>
                 </>
               ) : user?.role === "admin" ? (
@@ -146,7 +146,7 @@ export default function Home() {
             <Building className="w-5 h-5 text-slate-500" />
             <span className="font-semibold text-slate-300">Murray College Sialkot</span>
           </div>
-          <p className="text-sm">Developed by <strong>mu42</strong></p>
+          <p className="text-sm">Developed by <strong>MU42</strong></p>
         </div>
       </footer>
     </div>
