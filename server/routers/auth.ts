@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { publicProcedure, router } from "../_core/trpc";
-import { getDb, getUserByEmail, upsertUser, getParticipantByUserId, createParticipant } from "../mongodb";
+import { getUserByEmail, upsertUser, getParticipantByUserId, createParticipant } from "../mongodb";
 import bcrypt from "bcryptjs";
 import { nanoid } from "nanoid";
 import { ONE_YEAR_MS, COOKIE_NAME } from "@shared/const";
@@ -36,11 +36,13 @@ export const authRouter = router({
       })
     )
     .mutation(async ({ input, ctx }) => {
-      const db = await getDb();
-
       // Check if email already registered
       const existing = await getUserByEmail(input.email);
       if (existing) {
+        if (existing.role === "admin") {
+          throw new Error("This email is already in use for an admin account.");
+        }
+
         // Check if they already have a participant record
         const existingParticipant = await getParticipantByUserId(existing._id!);
         if (existingParticipant) {
@@ -98,7 +100,6 @@ export const authRouter = router({
       })
     )
     .mutation(async ({ input, ctx }) => {
-      const db = await getDb();
       const user = await getUserByEmail(input.email);
       if (!user) {
         throw new Error("No account found with this email. Please register first.");
@@ -157,17 +158,15 @@ export const authRouter = router({
         throw new Error("Email already registered");
       }
       const hashedPassword = await bcrypt.hash(input.password, 10);
-      const db = await getDb();
       const openId = `loc_${nanoid()}`;
-      if (db) {
-        await upsertUser({
-          openId,
-          name: input.name,
-          email: input.email,
-          loginMethod: "email",
-          hashedPassword,
-        });
-      }
+      await upsertUser({
+        openId,
+        name: input.name,
+        email: input.email,
+        loginMethod: "email",
+        hashedPassword,
+        role: "admin",
+      });
       
       const sessionToken = await sdk.createSessionToken(openId, {
         name: input.name,
@@ -199,16 +198,13 @@ export const authRouter = router({
       let openId = user?.openId;
       if (!user) {
         openId = `google_${payload.sub}`;
-        const db = await getDb();
-        if (db) {
-          await upsertUser({
-            openId,
-            name: payload.name || "Google User",
-            email: payload.email,
-            loginMethod: "google",
-          });
-          user = await getUserByEmail(payload.email);
-        }
+        await upsertUser({
+          openId,
+          name: payload.name || "Google User",
+          email: payload.email,
+          loginMethod: "google",
+        });
+        user = await getUserByEmail(payload.email);
       }
       
       const sessionToken = await sdk.createSessionToken(openId!, {

@@ -1,7 +1,16 @@
 import { describe, it, expect, beforeAll, afterAll } from "vitest";
 import { MongoClient } from "mongodb";
 
-describe("MongoDB Connection", () => {
+const hasRequiredEnv = Boolean(
+  process.env.MONGODB_URI &&
+  process.env.CLOUDINARY_CLOUD_NAME &&
+  process.env.CLOUDINARY_API_KEY &&
+  process.env.CLOUDINARY_API_SECRET
+);
+
+const describeMongo = hasRequiredEnv ? describe : describe.skip;
+
+describeMongo("MongoDB Connection", () => {
   let client: MongoClient | null = null;
 
   beforeAll(async () => {
