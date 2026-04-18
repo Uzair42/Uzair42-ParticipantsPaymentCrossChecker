@@ -5,12 +5,10 @@ import { Badge } from "@/components/ui/badge";
 import { toast } from "sonner";
 import { trpc } from "@/lib/trpc";
 import { Loader2, CheckCircle2, XCircle, Clock, Eye } from "lucide-react";
-import { useAuth } from "@/_core/hooks/useAuth";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Textarea } from "@/components/ui/textarea";
 
 export default function AdminDashboard() {
-  const { user } = useAuth();
   const [selectedPaymentId, setSelectedPaymentId] = useState<string | null>(null);
   const [rejectionReason, setRejectionReason] = useState("");
   const [isProcessing, setIsProcessing] = useState(false);

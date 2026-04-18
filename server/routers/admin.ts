@@ -1,46 +1,25 @@
 import { z } from "zod";
 import { TRPCError } from "@trpc/server";
-import { protectedProcedure, router } from "../_core/trpc";
+import { publicProcedure, router } from "../_core/trpc";
 import {
-  getAllPaymentSubmissions,
-  getPaymentSubmissionById,
-  getPaymentSubmissionsByStatus,
-  updatePaymentSubmission,
   createInvitationCard,
   getAllAdmins,
-  promoteUserToAdmin,
-  getParticipantByUserId,
-  getUserById,
+  getAllPaymentSubmissions,
   getInvitationCardByParticipantId,
+  getParticipantById,
+  getPaymentSubmissionById,
+  getPaymentSubmissionsByStatus,
+  getUserById,
+  promoteUserToAdmin,
+  updatePaymentSubmission,
 } from "../mongodb";
 import { deleteFile } from "../cloudinary";
-import { generateQRCodeData, createQRCodePayload } from "../qrcode";
-import { sendPaymentApprovalEmail, sendPaymentRejectionEmail, sendAdminNotificationEmail } from "../email";
+import { generateQRCodeData } from "../qrcode";
+import { sendPaymentApprovalEmail, sendPaymentRejectionEmail } from "../email";
 import { ObjectId } from "mongodb";
 
-// Helper to check if user is admin
-function requireAdmin(userRole: string | undefined): void {
-  if (userRole !== "admin") {
-    throw new TRPCError({
-      code: "FORBIDDEN",
-      message: "Admin access required",
-    });
-  }
-}
-
-// Helper to convert user ID to ObjectId
-function getUserObjectId(userId: string | number | ObjectId | undefined): ObjectId {
-  if (!userId) throw new Error("User ID is required");
-  if (userId instanceof ObjectId) return userId;
-  if (typeof userId === "string") return new ObjectId(userId);
-  return new ObjectId(String(userId));
-}
-
 export const adminRouter = router({
-  /**
-   * List all payment submissions with pagination
-   */
-  listPayments: protectedProcedure
+  listPayments: publicProcedure
     .input(
       z.object({
         limit: z.number().min(1).max(100).default(50),
@@ -48,24 +27,20 @@ export const adminRouter = router({
         status: z.enum(["pending", "approved", "rejected"]).optional(),
       })
     )
-    .query(async ({ ctx, input }) => {
-      requireAdmin(ctx.user?.role);
-
+    .query(async ({ input }) => {
       try {
         let payments;
 
         if (input.status) {
           payments = await getPaymentSubmissionsByStatus(input.status);
-          // Apply pagination to filtered results
           payments = payments.slice(input.skip, input.skip + input.limit);
         } else {
           payments = await getAllPaymentSubmissions(input.limit, input.skip);
         }
 
-        // Enrich with participant and user data
         const enrichedPayments = await Promise.all(
           payments.map(async (payment) => {
-            const participant = await getParticipantByUserId(payment.participantId);
+            const participant = await getParticipantById(payment.participantId);
             const user = participant ? await getUserById(participant.userId) : null;
 
             return {
@@ -73,15 +48,18 @@ export const adminRouter = router({
               participantId: payment.participantId.toString(),
               verifiedBy: payment.verifiedBy?.toString(),
               participant: {
+                _id: participant?._id?.toString(),
+                name: participant?.name,
+                email: participant?.email,
                 rollNumber: participant?.rollNumber,
                 semester: participant?.semester,
                 shift: participant?.shift,
                 phone: participant?.phone,
               },
               user: {
-                name: user?.name,
-                email: user?.email,
-                phone: user?.phone,
+                name: user?.name ?? participant?.name,
+                email: user?.email ?? participant?.email,
+                phone: user?.phone ?? participant?.phone,
               },
             };
           })
@@ -101,14 +79,9 @@ export const adminRouter = router({
       }
     }),
 
-  /**
-   * Get single payment submission details
-   */
-  getPaymentDetails: protectedProcedure
+  getPaymentDetails: publicProcedure
     .input(z.object({ paymentId: z.string() }))
-    .query(async ({ ctx, input }) => {
-      requireAdmin(ctx.user?.role);
-
+    .query(async ({ input }) => {
       try {
         const payment = await getPaymentSubmissionById(new ObjectId(input.paymentId));
 
@@ -119,8 +92,7 @@ export const adminRouter = router({
           });
         }
 
-        // Get participant and user details
-        const participant = await getParticipantByUserId(payment.participantId);
+        const participant = await getParticipantById(payment.participantId);
         const user = participant ? await getUserById(participant.userId) : null;
 
         return {
@@ -142,24 +114,16 @@ export const adminRouter = router({
       }
     }),
 
-  /**
-   * Approve payment submission
-   */
-  approvePayment: protectedProcedure
+  approvePayment: publicProcedure
     .input(
       z.object({
         paymentId: z.string(),
         adminNotes: z.string().optional(),
       })
     )
-    .mutation(async ({ ctx, input }) => {
-      requireAdmin(ctx.user?.role);
-
+    .mutation(async ({ input }) => {
       try {
-        const adminId = getUserObjectId(ctx.user?._id);
         const paymentId = new ObjectId(input.paymentId);
-
-        // Get payment
         const payment = await getPaymentSubmissionById(paymentId);
 
         if (!payment) {
@@ -169,10 +133,8 @@ export const adminRouter = router({
           });
         }
 
-        // Update payment status
         const updatedPayment = await updatePaymentSubmission(paymentId, {
           status: "approved",
-          verifiedBy: adminId,
           verifiedAt: new Date(),
           adminNotes: input.adminNotes,
         });
@@ -181,27 +143,28 @@ export const adminRouter = router({
           throw new Error("Failed to update payment");
         }
 
-        // Generate invitation card
-        const qrCodeData = generateQRCodeData();
-        const card = await createInvitationCard({
-          participantId: payment.participantId,
-          paymentSubmissionId: paymentId,
-          qrCodeData,
-          cardGeneratedAt: new Date(),
-        });
+        let card = await getInvitationCardByParticipantId(payment.participantId);
+        if (!card) {
+          card = await createInvitationCard({
+            participantId: payment.participantId,
+            paymentSubmissionId: paymentId,
+            qrCodeData: generateQRCodeData(),
+            cardGeneratedAt: new Date(),
+          });
+        }
 
-        // Get participant and user for email
-        const participant = await getParticipantByUserId(payment.participantId);
+        const participant = await getParticipantById(payment.participantId);
         const user = participant ? await getUserById(participant.userId) : null;
+        const recipientEmail = user?.email ?? participant?.email;
+        const recipientName = user?.name ?? participant?.name ?? "Participant";
 
-        if (user?.email) {
-          const downloadLink = `${process.env.FRONTEND_URL || "https://event.example.com"}/dashboard?card=${card._id}`;
+        if (recipientEmail) {
+          const downloadLink = `${process.env.FRONTEND_URL || "https://event.example.com"}/dashboard?participantId=${payment.participantId.toString()}&card=${card._id}`;
 
           try {
-            await sendPaymentApprovalEmail(user.email, user.name || "Participant", downloadLink);
+            await sendPaymentApprovalEmail(recipientEmail, recipientName, downloadLink);
           } catch (emailError) {
             console.error("Failed to send approval email:", emailError);
-            // Don't fail the mutation if email fails
           }
         }
 
@@ -220,24 +183,16 @@ export const adminRouter = router({
       }
     }),
 
-  /**
-   * Reject payment submission
-   */
-  rejectPayment: protectedProcedure
+  rejectPayment: publicProcedure
     .input(
       z.object({
         paymentId: z.string(),
         reason: z.string().min(1, "Rejection reason is required"),
       })
     )
-    .mutation(async ({ ctx, input }) => {
-      requireAdmin(ctx.user?.role);
-
+    .mutation(async ({ input }) => {
       try {
-        const adminId = getUserObjectId(ctx.user?._id);
         const paymentId = new ObjectId(input.paymentId);
-
-        // Get payment
         const payment = await getPaymentSubmissionById(paymentId);
 
         if (!payment) {
@@ -247,10 +202,8 @@ export const adminRouter = router({
           });
         }
 
-        // Update payment status
         const updatedPayment = await updatePaymentSubmission(paymentId, {
           status: "rejected",
-          verifiedBy: adminId,
           verifiedAt: new Date(),
           adminNotes: input.reason,
         });
@@ -259,24 +212,22 @@ export const adminRouter = router({
           throw new Error("Failed to update payment");
         }
 
-        // Delete screenshot from Cloudinary
         try {
           await deleteFile(payment.screenshotCloudinaryKey);
         } catch (deleteError) {
           console.error("Failed to delete screenshot:", deleteError);
-          // Don't fail the mutation if deletion fails
         }
 
-        // Get participant and user for email
-        const participant = await getParticipantByUserId(payment.participantId);
+        const participant = await getParticipantById(payment.participantId);
         const user = participant ? await getUserById(participant.userId) : null;
+        const recipientEmail = user?.email ?? participant?.email;
+        const recipientName = user?.name ?? participant?.name ?? "Participant";
 
-        if (user?.email) {
+        if (recipientEmail) {
           try {
-            await sendPaymentRejectionEmail(user.email, user.name || "Participant", input.reason);
+            await sendPaymentRejectionEmail(recipientEmail, recipientName, input.reason);
           } catch (emailError) {
             console.error("Failed to send rejection email:", emailError);
-            // Don't fail the mutation if email fails
           }
         }
 
@@ -294,12 +245,7 @@ export const adminRouter = router({
       }
     }),
 
-  /**
-   * Get all admins
-   */
-  listAdmins: protectedProcedure.query(async ({ ctx }) => {
-    requireAdmin(ctx.user?.role);
-
+  listAdmins: publicProcedure.query(async () => {
     try {
       const admins = await getAllAdmins();
 
@@ -322,20 +268,9 @@ export const adminRouter = router({
     }
   }),
 
-  /**
-   * Promote user to admin (super-admin only)
-   */
-  promoteToAdmin: protectedProcedure
+  promoteToAdmin: publicProcedure
     .input(z.object({ userId: z.string() }))
-    .mutation(async ({ ctx, input }) => {
-      // Only allow the owner/super-admin to promote users
-      if (ctx.user?.role !== "admin" || ctx.user?.openId !== process.env.OWNER_OPEN_ID) {
-        throw new TRPCError({
-          code: "FORBIDDEN",
-          message: "Only super-admin can promote users",
-        });
-      }
-
+    .mutation(async ({ input }) => {
       try {
         const updatedUser = await promoteUserToAdmin(new ObjectId(input.userId));
 
@@ -360,12 +295,7 @@ export const adminRouter = router({
       }
     }),
 
-  /**
-   * Get dashboard statistics
-   */
-  getStats: protectedProcedure.query(async ({ ctx }) => {
-    requireAdmin(ctx.user?.role);
-
+  getStats: publicProcedure.query(async () => {
     try {
       const pendingPayments = await getPaymentSubmissionsByStatus("pending");
       const approvedPayments = await getPaymentSubmissionsByStatus("approved");

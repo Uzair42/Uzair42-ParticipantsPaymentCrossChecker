@@ -3,7 +3,8 @@ import { ENV } from "./env";
 
 export function registerStorageProxy(app: Express) {
   app.get("/manus-storage/*", async (req, res) => {
-    const key = req.params[0];
+    const rawKey = typeof req.params === "object" && "0" in req.params ? req.params["0"] : undefined;
+    const key = typeof rawKey === "string" ? rawKey : undefined;
     if (!key) {
       res.status(400).send("Missing storage key");
       return;

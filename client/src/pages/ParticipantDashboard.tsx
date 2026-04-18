@@ -1,22 +1,41 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { toast } from "sonner";
 import { trpc } from "@/lib/trpc";
-import { Loader2, Download, AlertCircle, CheckCircle2, Clock, XCircle, LogOut } from "lucide-react";
-import { useAuth } from "@/_core/hooks/useAuth";
+import { clearParticipantSession, getParticipantSession } from "@/lib/participant-session";
+import { Loader2, AlertCircle, CheckCircle2, Clock, LogOut, XCircle } from "lucide-react";
 import { useLocation } from "wouter";
 import { InvitationCard } from "@/components/InvitationCard";
 
 export default function ParticipantDashboard() {
-  const { user, logout } = useAuth();
   const [, navigate] = useLocation();
-  const [isDownloading, setIsDownloading] = useState(false);
+  const [participantSession, setParticipantSession] = useState(() => getParticipantSession());
+  const participantId = participantSession?.participantId;
 
-  const profileQuery = trpc.participant.getProfile.useQuery();
-  const paymentStatusQuery = trpc.participant.getPaymentStatus.useQuery();
-  const invitationCardQuery = trpc.participant.getInvitationCard.useQuery();
+  useEffect(() => {
+    if (!participantId) {
+      navigate("/participant-login", { replace: true });
+    }
+  }, [participantId, navigate]);
+
+  const profileQuery = trpc.participant.getProfile.useQuery(
+    { participantId: participantId ?? "" },
+    { enabled: Boolean(participantId) }
+  );
+  const paymentStatusQuery = trpc.participant.getPaymentStatus.useQuery(
+    { participantId: participantId ?? "" },
+    { enabled: Boolean(participantId) }
+  );
+  const invitationCardQuery = trpc.participant.getInvitationCard.useQuery(
+    { participantId: participantId ?? "" },
+    { enabled: Boolean(participantId) }
+  );
+
+  if (!participantId) {
+    return null;
+  }
 
   if (profileQuery.isLoading || paymentStatusQuery.isLoading) {
     return (
@@ -32,14 +51,13 @@ export default function ParticipantDashboard() {
   const profile = profileQuery.data;
   const paymentStatus = paymentStatusQuery.data;
   const invitationCard = invitationCardQuery.data;
+  const displayName = profile?.name || participantSession?.name || "Participant";
 
-  // Auto-redirect to registration if profile is missing
-  if (!profile && profileQuery.isSuccess) {
-    navigate("/register");
-    return null;
-  }
-
-  const displayName = profile?.name || user?.name || "Participant";
+  const handleLeave = () => {
+    clearParticipantSession();
+    setParticipantSession(null);
+    navigate("/");
+  };
 
   const getStatusIcon = (status: string) => {
     switch (status) {
@@ -67,27 +85,27 @@ export default function ParticipantDashboard() {
     }
   };
 
-  const handleLogout = async () => {
-    await logout();
-    navigate("/");
-  };
+  if (!profile && profileQuery.isSuccess) {
+    toast.error("Participant record not found");
+    clearParticipantSession();
+    navigate("/register", { replace: true });
+    return null;
+  }
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-slate-50 to-slate-100 px-4 py-12">
       <div className="max-w-4xl mx-auto">
-        {/* Header */}
         <div className="mb-8 flex items-center justify-between">
           <div>
             <h1 className="text-3xl font-bold text-gray-900 mb-2">Welcome, {displayName}!</h1>
             <p className="text-gray-600">Track your payment status and download your invitation card</p>
           </div>
-          <Button variant="outline" onClick={handleLogout} className="text-gray-600">
+          <Button variant="outline" onClick={handleLeave} className="text-gray-600">
             <LogOut className="w-4 h-4 mr-2" />
-            Sign Out
+            Clear Access
           </Button>
         </div>
 
-        {/* Profile Card */}
         {profile && (
           <Card className="border-0 shadow-lg mb-6">
             <CardHeader className="bg-gradient-to-r from-purple-600 to-purple-700 text-white rounded-t-lg">
@@ -112,7 +130,6 @@ export default function ParticipantDashboard() {
           </Card>
         )}
 
-        {/* Payment Status Card */}
         {paymentStatus ? (
           <Card className="border-0 shadow-lg mb-6">
             <CardHeader className="bg-gradient-to-r from-gray-900 to-gray-800 text-white rounded-t-lg">
@@ -155,7 +172,7 @@ export default function ParticipantDashboard() {
                   <div>
                     <p className="text-sm font-semibold text-yellow-900 mb-1">Pending Verification</p>
                     <p className="text-sm text-yellow-800">
-                      Our admin team is reviewing your payment. You'll be notified once verified.
+                      Our admin team is reviewing your payment. Check back here for updates.
                     </p>
                   </div>
                 </div>
@@ -188,7 +205,7 @@ export default function ParticipantDashboard() {
                 <div>
                   <p className="font-semibold text-gray-900 mb-2">No Payment Submitted Yet</p>
                   <p className="text-sm text-gray-600 mb-4">
-                    You haven't submitted your payment yet. Please submit your payment details to proceed.
+                    You have not submitted your payment yet. Please submit your payment details to proceed.
                   </p>
                   <Button
                     onClick={() => navigate("/submit-payment")}
@@ -202,19 +219,18 @@ export default function ParticipantDashboard() {
           </Card>
         )}
 
-        {/* Invitation Card Section */}
         {paymentStatus?.status === "approved" && invitationCard && (
           <Card className="border-0 shadow-lg border-l-4 border-l-green-500">
             <CardHeader className="bg-gradient-to-r from-green-600 to-green-700 text-white rounded-t-lg">
               <CardTitle>Your Invitation Card</CardTitle>
               <CardDescription className="text-green-100">
-                Your payment has been verified! Download your invitation card.
+                Your payment has been verified. Download your invitation card.
               </CardDescription>
             </CardHeader>
             <CardContent className="pt-6">
               <div className="bg-green-50 border border-green-200 rounded-lg p-4 mb-6 text-center">
                 <p className="text-sm text-green-900 font-medium">
-                  Your Official Ticket is active! Use the buttons below the pass to download it for offline use.
+                  Your official ticket is active and ready for offline use.
                 </p>
               </div>
 

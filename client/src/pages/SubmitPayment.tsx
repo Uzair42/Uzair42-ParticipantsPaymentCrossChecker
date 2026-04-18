@@ -10,6 +10,7 @@ import { Input } from "@/components/ui/input";
 import { toast } from "sonner";
 import { useLocation } from "wouter";
 import { trpc } from "@/lib/trpc";
+import { getParticipantSession } from "@/lib/participant-session";
 import { Loader2, Upload, AlertCircle } from "lucide-react";
 
 const paymentSchema = z.object({
@@ -27,6 +28,7 @@ export default function SubmitPayment() {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [, navigate] = useLocation();
   const submitPaymentMutation = trpc.participant.submitPayment.useMutation();
+  const participantSession = getParticipantSession();
 
   const form = useForm<PaymentFormData>({
     resolver: zodResolver(paymentSchema),
@@ -38,6 +40,12 @@ export default function SubmitPayment() {
   });
 
   async function onSubmit(data: PaymentFormData) {
+    if (!participantSession?.participantId) {
+      toast.error("Please register first");
+      navigate("/register");
+      return;
+    }
+
     setIsSubmitting(true);
     try {
       // Convert file to base64
@@ -46,6 +54,7 @@ export default function SubmitPayment() {
         const base64 = (e.target?.result as string).split(",")[1];
 
         const result = await submitPaymentMutation.mutateAsync({
+          participantId: participantSession.participantId,
           accountName: data.accountName,
           accountNumber: data.accountNumber,
           paymentMethod: data.paymentMethod,
@@ -79,6 +88,11 @@ export default function SubmitPayment() {
         <div className="mb-8">
           <h1 className="text-3xl font-bold text-gray-900 mb-2">Submit Payment</h1>
           <p className="text-gray-600">Upload your transaction screenshot and payment details</p>
+          {participantSession && (
+            <p className="text-sm text-gray-500 mt-2">
+              Submitting for {participantSession.name} ({participantSession.rollNumber})
+            </p>
+          )}
         </div>
 
         {/* Info Alert */}

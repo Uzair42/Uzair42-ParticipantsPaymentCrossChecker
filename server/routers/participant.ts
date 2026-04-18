@@ -1,138 +1,50 @@
 import { z } from "zod";
-import { protectedProcedure, publicProcedure, router } from "../_core/trpc";
+import { publicProcedure, router } from "../_core/trpc";
 import {
-  createParticipant,
   createPaymentSubmission,
-  getParticipantByUserId,
-  getPaymentSubmissionByParticipantId,
   getInvitationCardByParticipantId,
-  getUserById,
+  getParticipantById,
+  getPaymentSubmissionByParticipantId,
   Participant,
-  PaymentSubmission,
-  InvitationCard,
-  getDb,
 } from "../mongodb";
 import { uploadFile, validateFile } from "../cloudinary";
-import { sendPaymentApprovalEmail, sendPaymentRejectionEmail } from "../email";
 import { ObjectId } from "mongodb";
 
 const PAYMENT_METHODS = z.enum(["JazzCash", "EasyPaisa", "Allied Bank", "Other"]);
-const SEMESTERS = z.enum(["2", "4", "6", "8", "ADP"]);
-const SHIFTS = z.enum(["morning", "evening"]);
+
+function parseParticipantId(participantId: string): ObjectId {
+  try {
+    return new ObjectId(participantId);
+  } catch {
+    throw new Error("Invalid participant ID");
+  }
+}
+
+async function requireParticipant(participantId: string): Promise<Participant> {
+  const participant = await getParticipantById(parseParticipantId(participantId));
+  if (!participant || !participant._id) {
+    throw new Error("Participant not found");
+  }
+
+  return participant;
+}
 
 export const participantRouter = router({
-  /**
-   * Register a participant with academic details
-   */
-  register: protectedProcedure
-    .input(
-      z.object({
-        name: z.string().min(1, "Name is required"),
-        email: z.string().email("Valid email is required"),
-        phone: z.string().min(10, "Valid phone number is required"),
-        rollNumber: z.string().min(1, "Roll number is required"),
-        semester: SEMESTERS,
-        shift: SHIFTS,
-      })
-    )
-    .mutation(async ({ ctx, input }) => {
-      if (!ctx.user) {
-        throw new Error("User not authenticated");
-      }
-
+  getProfile: publicProcedure
+    .input(z.object({ participantId: z.string().min(1, "Participant ID is required") }))
+    .query(async ({ input }) => {
       try {
-        const db = await getDb();
-        
-        // Get or create user in MongoDB using openId
-        let user = await db.collection("users").findOne({ openId: ctx.user.openId });
-        
-        if (!user) {
-          // Create user document if it doesn't exist
-          const result = await db.collection("users").insertOne({
-            openId: ctx.user.openId,
-            email: ctx.user.email,
-            name: ctx.user.name,
-            role: ctx.user.role || "participant",
-            loginMethod: ctx.user.loginMethod,
-            createdAt: new Date(),
-            updatedAt: new Date(),
-            lastSignedIn: new Date(),
-          });
-          user = { _id: result.insertedId, openId: ctx.user.openId } as any;
-        }
-
-        if (!user || !user._id) {
-          throw new Error("Failed to get or create user");
-        }
-
-        // Check if participant already exists
-        const existingParticipant = await getParticipantByUserId(user._id);
-
-        if (existingParticipant) {
-          return {
-            success: false,
-            error: "Participant already registered",
-            participant: existingParticipant,
-          };
-        }
-
-        // Create new participant
-        const participant = await createParticipant({
-          userId: user._id!,
-          name: input.name,
-          email: input.email,
-          phone: input.phone,
-          rollNumber: input.rollNumber,
-          semester: input.semester,
-          shift: input.shift,
-        });
-
-        return {
-          success: true,
-          participant,
-        };
+        return await requireParticipant(input.participantId);
       } catch (error) {
-        console.error("Participant registration error:", error);
-        throw new Error("Failed to register participant");
+        console.error("Get participant profile error:", error);
+        throw new Error("Failed to get participant profile");
       }
     }),
 
-  /**
-   * Get participant profile
-   */
-  getProfile: protectedProcedure.query(async ({ ctx }) => {
-    if (!ctx.user) {
-      throw new Error("User not authenticated");
-    }
-
-    try {
-      const db = await getDb();
-      
-      // Get user by openId
-      const user = await db.collection("users").findOne({ openId: ctx.user.openId });
-      if (!user?._id) {
-        return null;
-      }
-
-      const participant = await getParticipantByUserId(user._id);
-
-      if (!participant) {
-        return null;
-      }
-
-      return participant;
-    } catch (error) {
-      console.error("Get participant profile error:", error);
-      throw new Error("Failed to get participant profile");
-    }
-  }),
-
-  /**
-   * Submit payment with screenshot
-   */
-  submitPayment: protectedProcedure
+  submitPayment: publicProcedure
     .input(
       z.object({
+        participantId: z.string().min(1, "Participant ID is required"),
         accountName: z.string().min(1, "Account name is required"),
         accountNumber: z.string().min(1, "Account number is required"),
         paymentMethod: PAYMENT_METHODS,
@@ -140,51 +52,15 @@ export const participantRouter = router({
         screenshotFileName: z.string().min(1, "File name is required"),
       })
     )
-    .mutation(async ({ ctx, input }) => {
-      if (!ctx.user) {
-        throw new Error("User not authenticated");
-      }
-
+    .mutation(async ({ input }) => {
       try {
-        const db = await getDb();
-        
-        // Get user by openId
-        let user = await db.collection("users").findOne({ openId: ctx.user.openId });
-        
-        if (!user) {
-          const result = await db.collection("users").insertOne({
-            openId: ctx.user.openId,
-            email: ctx.user.email,
-            name: ctx.user.name,
-            role: ctx.user.role || "participant",
-            loginMethod: ctx.user.loginMethod,
-            createdAt: new Date(),
-            updatedAt: new Date(),
-            lastSignedIn: new Date(),
-          });
-          user = { _id: result.insertedId, openId: ctx.user.openId } as any;
-        }
+        const participant = await requireParticipant(input.participantId);
+        const participantId = participant._id!;
 
-        if (!user || !user._id) {
-          throw new Error("Failed to get or create user");
-        }
-
-        // Get participant
-        const participant = await getParticipantByUserId(user._id);
-
-        if (!participant || !participant._id) {
-          throw new Error("Participant not registered");
-        }
-
-        // Check if already has a pending or approved payment
-        const existingPayment = await getPaymentSubmissionByParticipantId(
-          participant._id
-        );
-
+        const existingPayment = await getPaymentSubmissionByParticipantId(participantId);
         if (
           existingPayment &&
-          (existingPayment.status === "pending" ||
-            existingPayment.status === "approved")
+          (existingPayment.status === "pending" || existingPayment.status === "approved")
         ) {
           return {
             success: false,
@@ -192,17 +68,13 @@ export const participantRouter = router({
           };
         }
 
-        // Convert base64 to buffer
         const buffer = Buffer.from(input.screenshotBase64, "base64");
-
-        // Create a File-like object for validation
         const file = {
           name: input.screenshotFileName,
           size: buffer.length,
-          type: "image/jpeg", // Assume JPEG for now
+          type: "image/jpeg",
         };
 
-        // Validate file
         const validation = validateFile(
           file as unknown as File,
           5,
@@ -216,16 +88,14 @@ export const participantRouter = router({
           };
         }
 
-        // Upload to Cloudinary
         const uploadResult = await uploadFile(
           buffer,
           input.screenshotFileName,
           `event-payments/${participant.rollNumber}`
         );
 
-        // Create payment submission
         const payment = await createPaymentSubmission({
-          participantId: participant._id,
+          participantId,
           screenshotUrl: uploadResult.secureUrl,
           screenshotCloudinaryKey: uploadResult.publicId,
           accountName: input.accountName,
@@ -245,127 +115,67 @@ export const participantRouter = router({
       }
     }),
 
-  /**
-   * Get payment status
-   */
-  getPaymentStatus: protectedProcedure.query(async ({ ctx }) => {
-    if (!ctx.user) {
-      throw new Error("User not authenticated");
-    }
+  getPaymentStatus: publicProcedure
+    .input(z.object({ participantId: z.string().min(1, "Participant ID is required") }))
+    .query(async ({ input }) => {
+      try {
+        const participant = await requireParticipant(input.participantId);
+        const payment = await getPaymentSubmissionByParticipantId(participant._id!);
 
-    try {
-      const db = await getDb();
-      
-      // Get user by openId
-      const user = await db.collection("users").findOne({ openId: ctx.user.openId });
-      if (!user?._id) {
-        return null;
+        if (!payment) {
+          return null;
+        }
+
+        return {
+          ...payment,
+          participantId: payment.participantId.toString(),
+          verifiedBy: payment.verifiedBy?.toString(),
+        };
+      } catch (error) {
+        console.error("Get payment status error:", error);
+        throw new Error("Failed to get payment status");
       }
+    }),
 
-      const participant = await getParticipantByUserId(user._id);
+  getInvitationCard: publicProcedure
+    .input(z.object({ participantId: z.string().min(1, "Participant ID is required") }))
+    .query(async ({ input }) => {
+      try {
+        const participant = await requireParticipant(input.participantId);
+        const card = await getInvitationCardByParticipantId(participant._id!);
 
-      if (!participant || !participant._id) {
-        return null;
+        if (!card) {
+          return null;
+        }
+
+        return {
+          ...card,
+          participantId: card.participantId.toString(),
+          paymentSubmissionId: card.paymentSubmissionId.toString(),
+        };
+      } catch (error) {
+        console.error("Get invitation card error:", error);
+        throw new Error("Failed to get invitation card");
       }
+    }),
 
-      const payment = await getPaymentSubmissionByParticipantId(
-        participant._id
-      );
-
-      if (!payment) {
-        return null;
-      }
-
-      return {
-        ...payment,
-        participantId: payment.participantId.toString(),
-        verifiedBy: payment.verifiedBy?.toString(),
-      };
-    } catch (error) {
-      console.error("Get payment status error:", error);
-      throw new Error("Failed to get payment status");
-    }
-  }),
-
-  /**
-   * Get invitation card details
-   */
-  getInvitationCard: protectedProcedure.query(async ({ ctx }) => {
-    if (!ctx.user) {
-      throw new Error("User not authenticated");
-    }
-
-    try {
-      const db = await getDb();
-      
-      // Get user by openId
-      const user = await db.collection("users").findOne({ openId: ctx.user.openId });
-      if (!user?._id) {
-        return null;
-      }
-
-      const participant = await getParticipantByUserId(user._id);
-
-      if (!participant || !participant._id) {
-        return null;
-      }
-
-      const card = await getInvitationCardByParticipantId(participant._id);
-
-      if (!card) {
-        return null;
-      }
-
-      return {
-        ...card,
-        participantId: card.participantId.toString(),
-        paymentSubmissionId: card.paymentSubmissionId.toString(),
-      };
-    } catch (error) {
-      console.error("Get invitation card error:", error);
-      throw new Error("Failed to get invitation card");
-    }
-  }),
-
-  /**
-   * Download invitation card (PDF or image)
-   */
-  downloadCard: protectedProcedure
+  downloadCard: publicProcedure
     .input(
       z.object({
+        participantId: z.string().min(1, "Participant ID is required"),
         format: z.enum(["pdf", "image"]),
       })
     )
-    .query(async ({ ctx, input }) => {
-      if (!ctx.user) {
-        throw new Error("User not authenticated");
-      }
-
+    .query(async ({ input }) => {
       try {
-        const db = await getDb();
-        
-        // Get user by openId
-        const user = await db.collection("users").findOne({ openId: ctx.user.openId });
-        if (!user?._id) {
-          throw new Error("User not found");
-        }
-
-        const participant = await getParticipantByUserId(user._id);
-
-        if (!participant || !participant._id) {
-          throw new Error("Participant not found");
-        }
-
-        const card = await getInvitationCardByParticipantId(participant._id);
+        const participant = await requireParticipant(input.participantId);
+        const card = await getInvitationCardByParticipantId(participant._id!);
 
         if (!card) {
           throw new Error("Invitation card not found");
         }
 
-        const payment = await getPaymentSubmissionByParticipantId(
-          participant._id
-        );
-
+        const payment = await getPaymentSubmissionByParticipantId(participant._id!);
         if (!payment || payment.status !== "approved") {
           throw new Error("Payment not approved");
         }

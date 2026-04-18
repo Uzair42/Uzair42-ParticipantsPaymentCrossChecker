@@ -6,15 +6,14 @@ import { Label } from "@/components/ui/label";
 import { toast } from "sonner";
 import { useLocation } from "wouter";
 import { trpc } from "@/lib/trpc";
-import { Loader2, UserCircle, ArrowRight } from "lucide-react";
+import { saveParticipantSession } from "@/lib/participant-session";
+import { ArrowRight, Loader2, UserCircle } from "lucide-react";
 
 export default function ParticipantLogin() {
   const [email, setEmail] = useState("");
   const [rollNumber, setRollNumber] = useState("");
   const [isLoading, setIsLoading] = useState(false);
   const [, navigate] = useLocation();
-
-  const utils = trpc.useUtils();
   const loginMutation = trpc.auth.participantLogin.useMutation();
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -22,12 +21,27 @@ export default function ParticipantLogin() {
     setIsLoading(true);
 
     try {
-      await loginMutation.mutateAsync({ email, rollNumber });
-      await utils.auth.me.invalidate();
+      const result = await loginMutation.mutateAsync({ email, rollNumber });
+      const participant = result.participant;
+
+      if (!participant?._id) {
+        throw new Error("Participant record was not returned");
+      }
+
+      saveParticipantSession({
+        participantId: participant._id.toString(),
+        name: participant.name,
+        email: participant.email,
+        phone: participant.phone,
+        rollNumber: participant.rollNumber,
+        semester: participant.semester,
+        shift: participant.shift,
+      });
+
       toast.success("Welcome back!");
       navigate("/dashboard", { replace: true });
     } catch (error: any) {
-      toast.error(error.message || "Sign in failed. Check your email & roll number.");
+      toast.error(error.message || "Sign in failed. Check your email and roll number.");
     } finally {
       setIsLoading(false);
     }
@@ -40,11 +54,9 @@ export default function ParticipantLogin() {
           <div className="inline-flex items-center justify-center w-14 h-14 bg-white/20 rounded-full mx-auto mb-4">
             <UserCircle className="w-8 h-8 text-white" />
           </div>
-          <CardTitle className="text-2xl font-bold">
-            Participant Sign In
-          </CardTitle>
+          <CardTitle className="text-2xl font-bold">Open Participant Access</CardTitle>
           <CardDescription className="text-purple-200">
-            Enter your registered email and roll number
+            Enter your registered email and roll number to reopen your dashboard
           </CardDescription>
         </CardHeader>
 
@@ -83,12 +95,8 @@ export default function ParticipantLogin() {
               disabled={isLoading}
               className="w-full bg-purple-700 hover:bg-purple-800 text-white font-semibold h-11 mt-2"
             >
-              {isLoading ? (
-                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-              ) : (
-                <ArrowRight className="mr-2 h-4 w-4" />
-              )}
-              {isLoading ? "Signing in..." : "Sign In & View Dashboard"}
+              {isLoading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <ArrowRight className="mr-2 h-4 w-4" />}
+              {isLoading ? "Opening..." : "Open Dashboard"}
             </Button>
 
             <div className="text-center pt-2">

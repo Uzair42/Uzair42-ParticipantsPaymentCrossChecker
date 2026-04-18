@@ -2,15 +2,16 @@ import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
-import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Input } from "@/components/ui/input";
+import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
 import { useLocation } from "wouter";
 import { trpc } from "@/lib/trpc";
-import { Loader2, CheckCircle2, LogIn } from "lucide-react";
+import { saveParticipantSession } from "@/lib/participant-session";
+import { CheckCircle2, Loader2 } from "lucide-react";
 
 const registrationSchema = z.object({
   name: z.string().min(1, "Name is required"),
@@ -26,9 +27,6 @@ type RegistrationFormData = z.infer<typeof registrationSchema>;
 export default function Register() {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [, navigate] = useLocation();
-  const utils = trpc.useUtils();
-
-  // Uses the PUBLIC participantRegister endpoint — no auth required!
   const registerMutation = trpc.auth.participantRegister.useMutation();
 
   const form = useForm<RegistrationFormData>({
@@ -47,20 +45,31 @@ export default function Register() {
     setIsSubmitting(true);
     try {
       const result = await registerMutation.mutateAsync(data);
+      const participant = result.participant;
+
+      if (!participant?._id) {
+        throw new Error("Participant record was not returned");
+      }
+
+      saveParticipantSession({
+        participantId: participant._id.toString(),
+        name: participant.name,
+        email: participant.email,
+        phone: participant.phone,
+        rollNumber: participant.rollNumber,
+        semester: participant.semester,
+        shift: participant.shift,
+      });
 
       if (result.success) {
-        // Session cookie is auto-set by the backend
-        await utils.auth.me.invalidate();
         toast.success("Registration successful!", {
           description: "You can now submit your payment.",
         });
-        navigate("/submit-payment", { replace: true });
       } else {
-        // Already registered — they got auto-logged in
-        await utils.auth.me.invalidate();
         toast.info(result.error || "Already registered");
-        navigate("/dashboard", { replace: true });
       }
+
+      navigate("/dashboard", { replace: true });
     } catch (error) {
       toast.error("Registration failed", {
         description: error instanceof Error ? error.message : "Please try again",
@@ -73,7 +82,6 @@ export default function Register() {
   return (
     <div className="min-h-screen bg-gradient-to-br from-slate-50 to-slate-100 flex items-center justify-center px-4 py-12">
       <div className="w-full max-w-md">
-        {/* Header */}
         <div className="text-center mb-8">
           <div className="inline-flex items-center justify-center w-12 h-12 bg-gradient-to-br from-purple-600 to-purple-700 rounded-lg mb-4">
             <CheckCircle2 className="w-6 h-6 text-white" />
@@ -82,19 +90,17 @@ export default function Register() {
           <p className="text-gray-600">Complete your profile to participate in the event</p>
         </div>
 
-        {/* Registration Card */}
         <Card className="border-0 shadow-lg">
           <CardHeader className="bg-gradient-to-r from-gray-900 to-gray-800 text-white rounded-t-lg">
             <CardTitle>Participant Details</CardTitle>
             <CardDescription className="text-gray-300">
-              No login needed — just fill in your details below
+              No login required, just fill in your details below
             </CardDescription>
           </CardHeader>
 
           <CardContent className="pt-6">
             <Form {...form}>
               <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
-                {/* Name */}
                 <FormField
                   control={form.control}
                   name="name"
@@ -113,7 +119,6 @@ export default function Register() {
                   )}
                 />
 
-                {/* Email */}
                 <FormField
                   control={form.control}
                   name="email"
@@ -133,7 +138,6 @@ export default function Register() {
                   )}
                 />
 
-                {/* Phone */}
                 <FormField
                   control={form.control}
                   name="phone"
@@ -153,7 +157,6 @@ export default function Register() {
                   )}
                 />
 
-                {/* Roll Number */}
                 <FormField
                   control={form.control}
                   name="rollNumber"
@@ -172,7 +175,6 @@ export default function Register() {
                   )}
                 />
 
-                {/* Semester */}
                 <FormField
                   control={form.control}
                   name="semester"
@@ -198,7 +200,6 @@ export default function Register() {
                   )}
                 />
 
-                {/* Shift */}
                 <FormField
                   control={form.control}
                   name="shift"
@@ -221,11 +222,10 @@ export default function Register() {
                   )}
                 />
 
-                {/* Submit Button */}
                 <Button
                   type="submit"
                   disabled={isSubmitting}
-                  className="w-full bg-gradient-to-r from-purple-600 to-purple-700 hover:from-purple-700 hover:to-purple-800 text-white font-semibold py-2 rounded-lg transition-all duration-200 mt-6"
+                  className="w-full bg-gradient-to-r from-purple-600 to-purple-700 hover:from-purple-700 hover:to-purple-800 text-white font-semibold py-2 rounded-lg transition-all duration-200"
                 >
                   {isSubmitting ? (
                     <>
@@ -236,38 +236,10 @@ export default function Register() {
                     "Complete Registration"
                   )}
                 </Button>
-
-                {/* Info Box */}
-                <div className="bg-blue-50 border border-blue-200 rounded-lg p-4 mt-6">
-                  <p className="text-sm text-blue-900">
-                    <strong>Next Step:</strong> After registration, you'll submit your payment screenshot for verification.
-                  </p>
-                </div>
-
-                {/* Already Registered Link */}
-                <div className="text-center pt-2">
-                  <p className="text-sm text-gray-500">
-                    Already registered?{" "}
-                    <Button
-                      variant="link"
-                      className="p-0 h-auto font-semibold text-purple-700"
-                      onClick={() => navigate("/participant-login")}
-                      type="button"
-                    >
-                      <LogIn className="w-3 h-3 mr-1" />
-                      Sign in to your dashboard
-                    </Button>
-                  </p>
-                </div>
               </form>
             </Form>
           </CardContent>
         </Card>
-
-        {/* Footer */}
-        <p className="text-center text-sm text-gray-600 mt-6">
-          Make sure all information is accurate before submitting
-        </p>
       </div>
     </div>
   );

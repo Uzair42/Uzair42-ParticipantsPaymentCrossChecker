@@ -141,16 +141,14 @@ export async function upsertUser(user: Partial<Omit<User, "_id" | "createdAt" | 
     }
   }
 
-  // Ensure role defaults on insert if not provided, or forces admin if matches owner
   const setOnInsert = {
     createdAt: now,
-    role: finalRole
   };
-  
-  const updatePayload = { ...user };
-  if (finalRole === "admin") {
-     updatePayload.role = "admin";
-  }
+
+  const updatePayload = {
+    ...user,
+    role: finalRole,
+  };
 
   const result = await db.collection("users").findOneAndUpdate(
     { openId: user.openId },
@@ -190,6 +188,21 @@ export async function getUserById(id: ObjectId): Promise<User | null> {
 export async function getParticipantByUserId(userId: ObjectId): Promise<Participant | null> {
   const db = await getDb();
   return db.collection("participants").findOne({ userId }) as Promise<Participant | null>;
+}
+
+export async function getParticipantById(id: ObjectId): Promise<Participant | null> {
+  const db = await getDb();
+  return db.collection("participants").findOne({ _id: id }) as Promise<Participant | null>;
+}
+
+export async function getParticipantByEmailAndRollNumber(
+  email: string,
+  rollNumber: string
+): Promise<Participant | null> {
+  const db = await getDb();
+  return db
+    .collection("participants")
+    .findOne({ email, rollNumber }) as Promise<Participant | null>;
 }
 
 export async function createParticipant(participant: Omit<Participant, "_id" | "createdAt" | "updatedAt">): Promise<Participant> {
