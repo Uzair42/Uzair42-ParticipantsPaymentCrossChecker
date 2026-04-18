@@ -54,6 +54,7 @@ async function createIndexes(db: Db): Promise<void> {
     // InvitationCards collection indexes
     await db.collection("invitationCards").createIndex({ participantId: 1 }, { unique: true });
     await db.collection("invitationCards").createIndex({ qrCodeData: 1 }, { unique: true });
+    await db.collection("eventSettings").createIndex({ key: 1 }, { unique: true });
 
     console.log("[MongoDB] Indexes created successfully");
   } catch (error) {
@@ -120,9 +121,34 @@ export interface InvitationCard {
   participantId: ObjectId;
   paymentSubmissionId: ObjectId;
   qrCodeData: string;
+  eventCode: string;
+  eventTitle: string;
+  eventSubtitle?: string;
+  eventDate: string;
+  eventTime: string;
+  venue: string;
+  expiresAt: string;
+  instructions?: string;
+  contactInfo?: string;
   cardGeneratedAt: Date;
   downloadedAt?: Date;
   createdAt: Date;
+}
+
+export interface EventSettings {
+  _id?: ObjectId;
+  key: string;
+  eventCode: string;
+  eventTitle: string;
+  eventSubtitle?: string;
+  eventDate: string;
+  eventTime: string;
+  venue: string;
+  expiresAt: string;
+  instructions?: string;
+  contactInfo?: string;
+  createdAt: Date;
+  updatedAt: Date;
 }
 
 // Database helper functions
@@ -320,6 +346,40 @@ export async function createInvitationCard(card: Omit<InvitationCard, "_id" | "c
 export async function getInvitationCardByParticipantId(participantId: ObjectId): Promise<InvitationCard | null> {
   const db = await getDb();
   return db.collection("invitationCards").findOne({ participantId }) as Promise<InvitationCard | null>;
+}
+
+export async function getActiveEventSettings(): Promise<EventSettings | null> {
+  const db = await getDb();
+  return db.collection("eventSettings").findOne({ key: "active" }) as Promise<EventSettings | null>;
+}
+
+export async function upsertActiveEventSettings(
+  settings: Omit<EventSettings, "_id" | "key" | "createdAt" | "updatedAt">
+): Promise<EventSettings> {
+  const db = await getDb();
+  const now = new Date();
+
+  const result = await db.collection("eventSettings").findOneAndUpdate(
+    { key: "active" },
+    {
+      $set: {
+        ...settings,
+        updatedAt: now,
+      },
+      $setOnInsert: {
+        key: "active",
+        createdAt: now,
+      },
+    },
+    { upsert: true, returnDocument: "after" }
+  );
+
+  const doc = result?.value || result;
+  if (!doc || !doc._id) {
+    throw new Error("Failed to save event settings");
+  }
+
+  return doc as EventSettings;
 }
 
 export async function getAllAdmins(): Promise<User[]> {

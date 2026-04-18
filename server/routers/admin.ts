@@ -5,20 +5,78 @@ import {
   createInvitationCard,
   getAllAdmins,
   getAllPaymentSubmissions,
+  getActiveEventSettings,
   getInvitationCardByParticipantId,
   getParticipantById,
   getPaymentSubmissionById,
   getPaymentSubmissionsByStatus,
   getUserById,
   promoteUserToAdmin,
+  upsertActiveEventSettings,
   updatePaymentSubmission,
 } from "../mongodb";
 import { deleteFile } from "../cloudinary";
-import { generateQRCodeData } from "../qrcode";
+import { createQRCodePayload, generateQRCodeData } from "../qrcode";
 import { sendPaymentApprovalEmail, sendPaymentRejectionEmail } from "../email";
 import { ObjectId } from "mongodb";
 
+const eventSettingsSchema = z.object({
+  eventCode: z.string().min(2, "Event code is required"),
+  eventTitle: z.string().min(2, "Event title is required"),
+  eventSubtitle: z.string().optional().default(""),
+  eventDate: z.string().min(1, "Event date is required"),
+  eventTime: z.string().min(1, "Event time is required"),
+  venue: z.string().min(2, "Venue is required"),
+  expiresAt: z.string().min(1, "Expiry is required"),
+  instructions: z.string().optional().default(""),
+  contactInfo: z.string().optional().default(""),
+});
+
 export const adminRouter = router({
+  getEventSettings: publicProcedure.query(async () => {
+    try {
+      return {
+        success: true,
+        settings: await getActiveEventSettings(),
+      };
+    } catch (error) {
+      console.error("Get event settings error:", error);
+      throw new TRPCError({
+        code: "INTERNAL_SERVER_ERROR",
+        message: "Failed to load event settings",
+      });
+    }
+  }),
+
+  updateEventSettings: publicProcedure
+    .input(eventSettingsSchema)
+    .mutation(async ({ input }) => {
+      try {
+        const settings = await upsertActiveEventSettings({
+          eventCode: input.eventCode,
+          eventTitle: input.eventTitle,
+          eventSubtitle: input.eventSubtitle || undefined,
+          eventDate: input.eventDate,
+          eventTime: input.eventTime,
+          venue: input.venue,
+          expiresAt: input.expiresAt,
+          instructions: input.instructions || undefined,
+          contactInfo: input.contactInfo || undefined,
+        });
+
+        return {
+          success: true,
+          settings,
+        };
+      } catch (error) {
+        console.error("Update event settings error:", error);
+        throw new TRPCError({
+          code: "INTERNAL_SERVER_ERROR",
+          message: "Failed to save event settings",
+        });
+      }
+    }),
+
   listPayments: publicProcedure
     .input(
       z.object({
@@ -125,11 +183,19 @@ export const adminRouter = router({
       try {
         const paymentId = new ObjectId(input.paymentId);
         const payment = await getPaymentSubmissionById(paymentId);
+        const settings = await getActiveEventSettings();
 
         if (!payment) {
           throw new TRPCError({
             code: "NOT_FOUND",
             message: "Payment not found",
+          });
+        }
+
+        if (!settings) {
+          throw new TRPCError({
+            code: "PRECONDITION_FAILED",
+            message: "Configure event details before approving payments",
           });
         }
 
@@ -145,10 +211,26 @@ export const adminRouter = router({
 
         let card = await getInvitationCardByParticipantId(payment.participantId);
         if (!card) {
+          const qrCodeData = generateQRCodeData();
+          const qrPayload = createQRCodePayload(
+            payment.participantId.toString(),
+            qrCodeData,
+            settings.eventCode
+          );
+
           card = await createInvitationCard({
             participantId: payment.participantId,
             paymentSubmissionId: paymentId,
-            qrCodeData: generateQRCodeData(),
+            qrCodeData: qrPayload,
+            eventCode: settings.eventCode,
+            eventTitle: settings.eventTitle,
+            eventSubtitle: settings.eventSubtitle,
+            eventDate: settings.eventDate,
+            eventTime: settings.eventTime,
+            venue: settings.venue,
+            expiresAt: settings.expiresAt,
+            instructions: settings.instructions,
+            contactInfo: settings.contactInfo,
             cardGeneratedAt: new Date(),
           });
         }

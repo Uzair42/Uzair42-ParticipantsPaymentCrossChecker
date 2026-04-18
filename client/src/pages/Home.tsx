@@ -1,103 +1,152 @@
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { trpc } from "@/lib/trpc";
 import { getParticipantSession } from "@/lib/participant-session";
 import { useLocation } from "wouter";
-import { ArrowRight, Building, CheckCircle2, ShieldCheck, Users } from "lucide-react";
+import { ArrowRight, CalendarDays, CheckCircle2, MapPin, ShieldCheck, Sparkles, Ticket, Users } from "lucide-react";
+
+function formatDateTime(value?: string) {
+  if (!value) return "To be announced";
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return value;
+  return new Intl.DateTimeFormat("en-US", { dateStyle: "medium", timeStyle: "short" }).format(date);
+}
 
 export default function Home() {
   const [, navigate] = useLocation();
   const participantSession = getParticipantSession();
+  const eventSettingsQuery = trpc.admin.getEventSettings.useQuery();
+  const settings = eventSettingsQuery.data?.settings;
 
   return (
-    <div className="min-h-screen bg-slate-50 flex flex-col">
-      <header className="sticky top-0 z-50 bg-white border-b border-slate-200">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 flex items-center justify-between">
+    <div className="min-h-screen bg-[radial-gradient(circle_at_top,#fde68a_0%,transparent_22%),linear-gradient(180deg,#f6efe1_0%,#f8fafc_35%,#eefbf4_100%)] text-slate-900">
+      <header className="sticky top-0 z-50 border-b border-white/40 bg-white/70 backdrop-blur-xl">
+        <div className="mx-auto flex max-w-7xl items-center justify-between px-4 py-4 sm:px-6 lg:px-8">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 bg-slate-800 rounded-lg flex items-center justify-center">
-              <Building className="w-6 h-6 text-white" />
+            <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-[#173f31] text-white shadow-lg">
+              <Ticket className="h-5 w-5" />
             </div>
-            <span className="text-xl font-bold text-slate-800">Murray College Management</span>
+            <div>
+              <p className="text-xs font-bold uppercase tracking-[0.24em] text-emerald-800">Event access</p>
+              <p className="text-lg font-black uppercase tracking-[0.08em]">Murray College Pass Desk</p>
+            </div>
           </div>
-
-          <div className="flex items-center gap-3">
-            <Button onClick={() => navigate("/admin")} variant="outline" className="border-slate-300">
-              Open Admin Dashboard
-            </Button>
+          <div className="rounded-full border border-emerald-200 bg-white px-4 py-2 text-xs font-semibold uppercase tracking-[0.18em] text-emerald-800">
+            Participant-first flow
           </div>
         </div>
       </header>
 
-      <main className="flex-grow max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-16 w-full">
-        <div className="grid md:grid-cols-2 gap-12 items-center">
+      <main className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8">
+        <section className="grid gap-8 lg:grid-cols-[1.1fr_0.9fr] lg:items-center">
           <div>
-            <h1 className="text-4xl md:text-5xl font-bold text-slate-900 mb-6 leading-tight">
-              Event & Registration Management System
+            <div className="mb-5 inline-flex items-center rounded-full border border-amber-300 bg-amber-100/80 px-4 py-1 text-xs font-bold uppercase tracking-[0.24em] text-amber-900">
+              Fast registration • QR cards • Downloadable passes
+            </div>
+            <h1 className="max-w-3xl text-5xl font-black uppercase leading-[0.95] tracking-[0.06em] sm:text-6xl">
+              Register once. Submit proof. Carry your event pass.
             </h1>
-            <p className="text-lg text-slate-600 mb-8 leading-relaxed max-w-lg">
-              Register participants, submit fee proofs, and manage event passes without any login flow.
+            <p className="mt-6 max-w-2xl text-lg leading-8 text-slate-600">
+              Students can register in seconds, reopen their dashboard later, and download a verified invitation card in both image and PDF after approval.
             </p>
 
-            <div className="flex flex-col sm:flex-row gap-4">
+            <div className="mt-8 flex flex-col gap-4 sm:flex-row">
               <Button
                 onClick={() => navigate("/register")}
-                className="bg-blue-600 hover:bg-blue-700 text-white px-8 py-6 text-lg rounded-lg"
+                className="h-14 rounded-2xl bg-[#173f31] px-8 text-base font-semibold text-white hover:bg-[#0f2b21]"
               >
-                Register Now
-                <ArrowRight className="ml-2 w-5 h-5" />
+                Start registration
+                <ArrowRight className="ml-2 h-5 w-5" />
               </Button>
               <Button
                 onClick={() => navigate(participantSession ? "/dashboard" : "/participant-login")}
                 variant="outline"
-                className="px-8 py-6 text-lg rounded-lg border-2 border-slate-300 bg-white"
+                className="h-14 rounded-2xl border-2 border-slate-300 bg-white px-8 text-base font-semibold"
               >
-                {participantSession ? "Continue Dashboard" : "Open Existing Dashboard"}
+                {participantSession ? "Continue your dashboard" : "Open existing dashboard"}
               </Button>
+            </div>
+
+            <div className="mt-8 grid gap-4 sm:grid-cols-3">
+              <div className="rounded-3xl border border-white/60 bg-white/75 p-5 shadow-lg backdrop-blur">
+                <Users className="h-7 w-7 text-blue-600" />
+                <p className="mt-4 text-sm font-black uppercase tracking-[0.18em]">Student profile</p>
+                <p className="mt-2 text-sm leading-6 text-slate-600">Collect participant details clearly with no password wall.</p>
+              </div>
+              <div className="rounded-3xl border border-white/60 bg-white/75 p-5 shadow-lg backdrop-blur">
+                <CheckCircle2 className="h-7 w-7 text-green-600" />
+                <p className="mt-4 text-sm font-black uppercase tracking-[0.18em]">Payment review</p>
+                <p className="mt-2 text-sm leading-6 text-slate-600">Admins verify submitted proofs before enabling entry.</p>
+              </div>
+              <div className="rounded-3xl border border-white/60 bg-white/75 p-5 shadow-lg backdrop-blur">
+                <ShieldCheck className="h-7 w-7 text-amber-600" />
+                <p className="mt-4 text-sm font-black uppercase tracking-[0.18em]">QR invitation</p>
+                <p className="mt-2 text-sm leading-6 text-slate-600">Approved participants download branded passes in PNG or PDF.</p>
+              </div>
             </div>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
-            <Card className="border-0 shadow-md">
-              <CardHeader className="pb-2">
-                <Users className="w-8 h-8 text-blue-600 mb-2" />
-                <CardTitle className="text-lg">Registration Tracking</CardTitle>
+          <div className="space-y-6">
+            <Card className="overflow-hidden border-0 bg-[linear-gradient(135deg,#10261c_0%,#1c5b43_52%,#c0841c_100%)] text-white shadow-[0_24px_80px_rgba(20,37,28,0.25)]">
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2 text-xl font-black uppercase tracking-[0.12em]">
+                  <Sparkles className="h-5 w-5 text-amber-200" />
+                  Live event
+                </CardTitle>
               </CardHeader>
-              <CardContent>
-                <p className="text-sm text-slate-600">Collect and organize student data for upcoming academic events.</p>
+              <CardContent className="space-y-4">
+                <div>
+                  <p className="text-xs font-bold uppercase tracking-[0.22em] text-amber-100/80">Title</p>
+                  <h2 className="mt-2 text-3xl font-black uppercase tracking-[0.05em]">
+                    {settings?.eventTitle || "Awaiting admin setup"}
+                  </h2>
+                  {settings?.eventSubtitle ? <p className="mt-2 text-sm text-emerald-50/85">{settings.eventSubtitle}</p> : null}
+                </div>
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <div className="rounded-2xl border border-white/15 bg-white/10 p-4">
+                    <div className="flex items-center gap-2 text-amber-100">
+                      <CalendarDays className="h-4 w-4" />
+                      <span className="text-xs font-bold uppercase tracking-[0.18em]">Schedule</span>
+                    </div>
+                    <p className="mt-2 text-sm font-semibold">{formatDateTime(settings?.eventDate)}</p>
+                    <p className="mt-1 text-xs text-white/70">{formatDateTime(settings?.eventTime)}</p>
+                  </div>
+                  <div className="rounded-2xl border border-white/15 bg-white/10 p-4">
+                    <div className="flex items-center gap-2 text-amber-100">
+                      <MapPin className="h-4 w-4" />
+                      <span className="text-xs font-bold uppercase tracking-[0.18em]">Venue</span>
+                    </div>
+                    <p className="mt-2 text-sm font-semibold">{settings?.venue || "To be announced"}</p>
+                  </div>
+                </div>
+                <div className="rounded-2xl bg-black/15 p-4 text-sm text-emerald-50/90">
+                  {settings?.instructions || "Register now and check back after payment approval to download your final QR invitation card."}
+                </div>
               </CardContent>
             </Card>
 
-            <Card className="border-0 shadow-md">
-              <CardHeader className="pb-2">
-                <CheckCircle2 className="w-8 h-8 text-green-600 mb-2" />
-                <CardTitle className="text-lg">Students & CR Helper</CardTitle>
+            <Card className="border-0 bg-white/80 shadow-xl backdrop-blur">
+              <CardHeader>
+                <CardTitle className="text-lg font-black uppercase tracking-[0.1em]">How it works</CardTitle>
               </CardHeader>
-              <CardContent>
-                <p className="text-sm text-slate-600">Verify event payments whether they were submitted offline or online.</p>
-              </CardContent>
-            </Card>
-
-            <Card className="border-0 shadow-md">
-              <CardHeader className="pb-2">
-                <ShieldCheck className="w-8 h-8 text-slate-800 mb-2" />
-                <CardTitle className="text-lg">Open Access Flow</CardTitle>
-              </CardHeader>
-              <CardContent>
-                <p className="text-sm text-slate-600">Participants reopen their dashboard with email and roll number, no authentication required.</p>
+              <CardContent className="grid gap-4">
+                <div className="rounded-2xl border border-slate-200 p-4">
+                  <p className="text-xs font-bold uppercase tracking-[0.2em] text-emerald-800">1. Register</p>
+                  <p className="mt-2 text-sm text-slate-600">Enter your profile details and create your participant record.</p>
+                </div>
+                <div className="rounded-2xl border border-slate-200 p-4">
+                  <p className="text-xs font-bold uppercase tracking-[0.2em] text-emerald-800">2. Submit payment</p>
+                  <p className="mt-2 text-sm text-slate-600">Upload proof once you have completed the payment.</p>
+                </div>
+                <div className="rounded-2xl border border-slate-200 p-4">
+                  <p className="text-xs font-bold uppercase tracking-[0.2em] text-emerald-800">3. Download pass</p>
+                  <p className="mt-2 text-sm text-slate-600">After approval, your card becomes available in image and PDF format.</p>
+                </div>
               </CardContent>
             </Card>
           </div>
-        </div>
+        </section>
       </main>
-
-      <footer className="bg-slate-900 text-slate-400 py-8 mt-auto">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col md:flex-row justify-between items-center gap-4">
-          <div className="flex items-center gap-2">
-            <Building className="w-5 h-5 text-slate-500" />
-            <span className="font-semibold text-slate-300">Murray College Sialkot</span>
-          </div>
-          <p className="text-sm">Developed by <strong>MU42</strong></p>
-        </div>
-      </footer>
     </div>
   );
 }

@@ -1,39 +1,106 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
 import { toast } from "sonner";
 import { trpc } from "@/lib/trpc";
-import { Loader2, CheckCircle2, XCircle, Clock, Eye } from "lucide-react";
+import { CalendarDays, CheckCircle2, Clock, Eye, Loader2, MapPin, Save, ShieldCheck, Sparkles, XCircle } from "lucide-react";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { Textarea } from "@/components/ui/textarea";
+
+type EventFormState = {
+  eventCode: string;
+  eventTitle: string;
+  eventSubtitle: string;
+  eventDate: string;
+  eventTime: string;
+  venue: string;
+  expiresAt: string;
+  instructions: string;
+  contactInfo: string;
+};
+
+const EMPTY_FORM: EventFormState = {
+  eventCode: "",
+  eventTitle: "",
+  eventSubtitle: "",
+  eventDate: "",
+  eventTime: "",
+  venue: "",
+  expiresAt: "",
+  instructions: "",
+  contactInfo: "",
+};
+
+function toDateTimeLocal(value?: string) {
+  if (!value) return "";
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "";
+  const offset = date.getTimezoneOffset();
+  const localDate = new Date(date.getTime() - offset * 60_000);
+  return localDate.toISOString().slice(0, 16);
+}
+
+function toIsoOrRaw(value: string) {
+  if (!value) return "";
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return value;
+  return date.toISOString();
+}
+
+function formatDateTime(value?: string) {
+  if (!value) return "Not set";
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return value;
+  return new Intl.DateTimeFormat("en-US", { dateStyle: "medium", timeStyle: "short" }).format(date);
+}
 
 export default function AdminDashboard() {
   const [selectedPaymentId, setSelectedPaymentId] = useState<string | null>(null);
   const [rejectionReason, setRejectionReason] = useState("");
   const [isProcessing, setIsProcessing] = useState(false);
   const [filterStatus, setFilterStatus] = useState<"pending" | "approved" | "rejected" | undefined>();
+  const [eventForm, setEventForm] = useState<EventFormState>(EMPTY_FORM);
 
   const paymentsQuery = trpc.admin.listPayments.useQuery({
     limit: 50,
     skip: 0,
     status: filterStatus,
   });
-
   const statsQuery = trpc.admin.getStats.useQuery();
+  const eventSettingsQuery = trpc.admin.getEventSettings.useQuery();
+  const updateEventSettingsMutation = trpc.admin.updateEventSettings.useMutation();
   const approveMutation = trpc.admin.approvePayment.useMutation();
   const rejectMutation = trpc.admin.rejectPayment.useMutation();
+
+  useEffect(() => {
+    const settings = eventSettingsQuery.data?.settings;
+    if (!settings) return;
+
+    setEventForm({
+      eventCode: settings.eventCode ?? "",
+      eventTitle: settings.eventTitle ?? "",
+      eventSubtitle: settings.eventSubtitle ?? "",
+      eventDate: toDateTimeLocal(settings.eventDate),
+      eventTime: toDateTimeLocal(settings.eventTime),
+      venue: settings.venue ?? "",
+      expiresAt: toDateTimeLocal(settings.expiresAt),
+      instructions: settings.instructions ?? "",
+      contactInfo: settings.contactInfo ?? "",
+    });
+  }, [eventSettingsQuery.data?.settings]);
 
   const selectedPayment = paymentsQuery.data?.payments.find(
     (p) => p._id?.toString() === selectedPaymentId
   );
 
-  if (paymentsQuery.isLoading || statsQuery.isLoading) {
+  if (paymentsQuery.isLoading || statsQuery.isLoading || eventSettingsQuery.isLoading) {
     return (
-      <div className="min-h-screen bg-gradient-to-br from-slate-50 to-slate-100 flex items-center justify-center">
+      <div className="min-h-screen bg-[linear-gradient(180deg,#f5efe2_0%,#f8fafc_40%,#ecfdf5_100%)] flex items-center justify-center">
         <div className="text-center">
-          <Loader2 className="h-8 w-8 animate-spin text-purple-600 mx-auto mb-4" />
-          <p className="text-gray-600">Loading admin dashboard...</p>
+          <Loader2 className="h-8 w-8 animate-spin text-emerald-700 mx-auto mb-4" />
+          <p className="text-slate-600">Loading control room...</p>
         </div>
       </div>
     );
@@ -41,6 +108,41 @@ export default function AdminDashboard() {
 
   const stats = statsQuery.data?.stats;
   const payments = paymentsQuery.data?.payments || [];
+  const currentSettings = eventSettingsQuery.data?.settings;
+  const eventReady = Boolean(currentSettings);
+
+  async function handleSaveEventSettings() {
+    if (
+      !eventForm.eventCode ||
+      !eventForm.eventTitle ||
+      !eventForm.eventDate ||
+      !eventForm.eventTime ||
+      !eventForm.venue ||
+      !eventForm.expiresAt
+    ) {
+      toast.error("Please complete the required event fields first.");
+      return;
+    }
+
+    try {
+      await updateEventSettingsMutation.mutateAsync({
+        eventCode: eventForm.eventCode.trim(),
+        eventTitle: eventForm.eventTitle.trim(),
+        eventSubtitle: eventForm.eventSubtitle.trim() || undefined,
+        eventDate: toIsoOrRaw(eventForm.eventDate),
+        eventTime: toIsoOrRaw(eventForm.eventTime),
+        venue: eventForm.venue.trim(),
+        expiresAt: toIsoOrRaw(eventForm.expiresAt),
+        instructions: eventForm.instructions.trim() || undefined,
+        contactInfo: eventForm.contactInfo.trim() || undefined,
+      });
+
+      await eventSettingsQuery.refetch();
+      toast.success("Event settings saved.");
+    } catch (error: any) {
+      toast.error(error?.message || "Failed to save event settings");
+    }
+  }
 
   async function handleApprove(paymentId: string) {
     setIsProcessing(true);
@@ -50,13 +152,10 @@ export default function AdminDashboard() {
         adminNotes: "Payment verified by admin",
       });
 
-      toast.success("Payment approved!", {
-        description: "Invitation card generated and email sent to participant.",
-      });
-
-      paymentsQuery.refetch();
-    } catch (error) {
-      toast.error("Failed to approve payment");
+      toast.success("Payment approved and card generated.");
+      await Promise.all([paymentsQuery.refetch(), statsQuery.refetch()]);
+    } catch (error: any) {
+      toast.error(error?.message || "Failed to approve payment");
     } finally {
       setIsProcessing(false);
     }
@@ -75,15 +174,12 @@ export default function AdminDashboard() {
         reason: rejectionReason,
       });
 
-      toast.success("Payment rejected!", {
-        description: "Participant has been notified.",
-      });
-
+      toast.success("Payment rejected.");
       setSelectedPaymentId(null);
       setRejectionReason("");
-      paymentsQuery.refetch();
-    } catch (error) {
-      toast.error("Failed to reject payment");
+      await Promise.all([paymentsQuery.refetch(), statsQuery.refetch()]);
+    } catch (error: any) {
+      toast.error(error?.message || "Failed to reject payment");
     } finally {
       setIsProcessing(false);
     }
@@ -116,261 +212,291 @@ export default function AdminDashboard() {
   };
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-slate-50 to-slate-100 px-4 py-12">
-      <div className="max-w-6xl mx-auto">
-        {/* Header */}
-        <div className="mb-8">
-          <h1 className="text-3xl font-bold text-gray-900 mb-2">Admin Dashboard</h1>
-          <p className="text-gray-600">Verify and manage payment submissions</p>
-        </div>
-
-        {/* Statistics Cards */}
-        {stats && (
-          <div className="grid grid-cols-1 md:grid-cols-4 gap-4 mb-8">
-            <Card className="border-0 shadow-lg">
-              <CardContent className="pt-6">
-                <div className="flex items-center justify-between">
-                  <div>
-                    <p className="text-sm text-gray-600 font-semibold">Total Submissions</p>
-                    <p className="text-2xl font-bold text-gray-900">{stats.totalSubmissions}</p>
-                  </div>
-                  <div className="text-3xl text-gray-300">📊</div>
-                </div>
-              </CardContent>
-            </Card>
-
-            <Card className="border-0 shadow-lg border-l-4 border-l-yellow-500">
-              <CardContent className="pt-6">
-                <div className="flex items-center justify-between">
-                  <div>
-                    <p className="text-sm text-gray-600 font-semibold">Pending</p>
-                    <p className="text-2xl font-bold text-yellow-600">{stats.totalPending}</p>
-                  </div>
-                  <Clock className="h-8 w-8 text-yellow-600 opacity-20" />
-                </div>
-              </CardContent>
-            </Card>
-
-            <Card className="border-0 shadow-lg border-l-4 border-l-green-500">
-              <CardContent className="pt-6">
-                <div className="flex items-center justify-between">
-                  <div>
-                    <p className="text-sm text-gray-600 font-semibold">Approved</p>
-                    <p className="text-2xl font-bold text-green-600">{stats.totalApproved}</p>
-                  </div>
-                  <CheckCircle2 className="h-8 w-8 text-green-600 opacity-20" />
-                </div>
-              </CardContent>
-            </Card>
-
-            <Card className="border-0 shadow-lg border-l-4 border-l-red-500">
-              <CardContent className="pt-6">
-                <div className="flex items-center justify-between">
-                  <div>
-                    <p className="text-sm text-gray-600 font-semibold">Rejected</p>
-                    <p className="text-2xl font-bold text-red-600">{stats.totalRejected}</p>
-                  </div>
-                  <XCircle className="h-8 w-8 text-red-600 opacity-20" />
-                </div>
-              </CardContent>
-            </Card>
-          </div>
-        )}
-
-        {/* Filter Buttons */}
-        <div className="flex gap-2 mb-6">
-          <Button
-            variant={filterStatus === undefined ? "default" : "outline"}
-            onClick={() => setFilterStatus(undefined)}
-            className={filterStatus === undefined ? "bg-purple-600 hover:bg-purple-700" : ""}
-          >
-            All
-          </Button>
-          <Button
-            variant={filterStatus === "pending" ? "default" : "outline"}
-            onClick={() => setFilterStatus("pending")}
-            className={filterStatus === "pending" ? "bg-yellow-600 hover:bg-yellow-700" : ""}
-          >
-            Pending
-          </Button>
-          <Button
-            variant={filterStatus === "approved" ? "default" : "outline"}
-            onClick={() => setFilterStatus("approved")}
-            className={filterStatus === "approved" ? "bg-green-600 hover:bg-green-700" : ""}
-          >
-            Approved
-          </Button>
-          <Button
-            variant={filterStatus === "rejected" ? "default" : "outline"}
-            onClick={() => setFilterStatus("rejected")}
-            className={filterStatus === "rejected" ? "bg-red-600 hover:bg-red-700" : ""}
-          >
-            Rejected
-          </Button>
-        </div>
-
-        {/* Payments Table */}
-        <Card className="border-0 shadow-lg">
-          <CardHeader className="bg-gradient-to-r from-gray-900 to-gray-800 text-white rounded-t-lg">
-            <CardTitle>Payment Submissions</CardTitle>
-            <CardDescription className="text-gray-300">
-              Review and verify participant payments
-            </CardDescription>
-          </CardHeader>
-
-          <CardContent className="pt-6">
-            {payments.length === 0 ? (
-              <div className="text-center py-12">
-                <p className="text-gray-600">No payments found</p>
+    <div className="min-h-screen bg-[radial-gradient(circle_at_top,#fef3c7_0%,transparent_26%),linear-gradient(180deg,#f5efe2_0%,#f8fafc_38%,#ecfdf5_100%)] px-4 py-10">
+      <div className="mx-auto max-w-7xl space-y-8">
+        <section className="grid gap-6 lg:grid-cols-[1.15fr_0.85fr]">
+          <Card className="overflow-hidden border-0 bg-[linear-gradient(135deg,#0f3b2e_0%,#1d5c45_42%,#d97706_100%)] text-white shadow-[0_24px_80px_rgba(15,59,46,0.28)]">
+            <CardContent className="p-8 sm:p-10">
+              <div className="mb-6 inline-flex items-center rounded-full border border-white/15 bg-white/10 px-3 py-1 text-xs font-semibold uppercase tracking-[0.24em]">
+                Admin console route is now private by obscurity
               </div>
-            ) : (
-              <div className="overflow-x-auto">
-                <table className="w-full">
-                  <thead>
-                    <tr className="border-b border-gray-200">
-                      <th className="text-left py-3 px-4 font-semibold text-gray-700">Participant</th>
-                      <th className="text-left py-3 px-4 font-semibold text-gray-700">Roll Number</th>
-                      <th className="text-left py-3 px-4 font-semibold text-gray-700">Payment Method</th>
-                      <th className="text-left py-3 px-4 font-semibold text-gray-700">Status</th>
-                      <th className="text-left py-3 px-4 font-semibold text-gray-700">Action</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {payments.map((payment) => (
-                      <tr key={payment._id?.toString()} className="border-b border-gray-100 hover:bg-gray-50 transition-colors">
-                        <td className="py-3 px-4">
-                          <div>
-                            <p className="font-semibold text-gray-900">{payment.user?.name || "N/A"}</p>
-                            <p className="text-sm text-gray-600">{payment.user?.email}</p>
-                          </div>
-                        </td>
-                        <td className="py-3 px-4 text-gray-900">{payment.participant?.rollNumber}</td>
-                        <td className="py-3 px-4 text-gray-900">{payment.paymentMethod}</td>
-                        <td className="py-3 px-4">
-                          <div className="flex items-center gap-2">
-                            {getStatusIcon(payment.status)}
-                            <Badge className={getStatusColor(payment.status)}>
-                              {payment.status}
-                            </Badge>
-                          </div>
-                        </td>
-                        <td className="py-3 px-4">
-                          <div className="flex gap-2">
-                          <Button
-                            size="sm"
-                            variant="outline"
-                            onClick={() => payment._id && setSelectedPaymentId(payment._id.toString())}
-                            className="text-blue-600 hover:text-blue-700"
-                          >
-                              <Eye className="h-4 w-4 mr-1" />
-                              View
-                            </Button>
-                          </div>
-                        </td>
+              <h1 className="max-w-2xl text-4xl font-black uppercase tracking-[0.08em] sm:text-5xl">
+                Event pass command deck
+              </h1>
+              <p className="mt-4 max-w-2xl text-base leading-7 text-emerald-50/90">
+                Set the live event details first, then approve payments to mint branded QR invitation cards with downloadable image and PDF output.
+              </p>
+              <div className="mt-8 grid gap-4 sm:grid-cols-3">
+                <div className="rounded-2xl border border-white/15 bg-white/10 p-4 backdrop-blur">
+                  <p className="text-[11px] uppercase tracking-[0.22em] text-amber-100">Approvals</p>
+                  <p className="mt-2 text-3xl font-black">{stats?.totalApproved ?? 0}</p>
+                </div>
+                <div className="rounded-2xl border border-white/15 bg-white/10 p-4 backdrop-blur">
+                  <p className="text-[11px] uppercase tracking-[0.22em] text-amber-100">Pending</p>
+                  <p className="mt-2 text-3xl font-black">{stats?.totalPending ?? 0}</p>
+                </div>
+                <div className="rounded-2xl border border-white/15 bg-white/10 p-4 backdrop-blur">
+                  <p className="text-[11px] uppercase tracking-[0.22em] text-amber-100">Event Ready</p>
+                  <p className="mt-2 text-xl font-black">{eventReady ? "Configured" : "Missing"}</p>
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+
+          <Card className="border-0 bg-white/85 shadow-xl backdrop-blur">
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2 text-slate-900">
+                <Sparkles className="h-5 w-5 text-amber-600" />
+                Live event snapshot
+              </CardTitle>
+              <CardDescription>Every new approved card will use these details.</CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <div className="rounded-2xl border border-amber-200 bg-amber-50 p-4">
+                <p className="text-xs font-bold uppercase tracking-[0.22em] text-amber-700">Current route</p>
+                <p className="mt-2 font-mono text-sm text-slate-800">/aaddmmiin</p>
+              </div>
+              <div className="grid gap-3">
+                <div className="rounded-2xl border border-slate-200 p-4">
+                  <p className="text-xs font-bold uppercase tracking-[0.22em] text-slate-500">Event</p>
+                  <p className="mt-2 text-lg font-bold text-slate-900">{currentSettings?.eventTitle || "No event configured yet"}</p>
+                  {currentSettings?.eventSubtitle ? <p className="mt-1 text-sm text-slate-600">{currentSettings.eventSubtitle}</p> : null}
+                </div>
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <div className="rounded-2xl border border-slate-200 p-4">
+                    <div className="flex items-center gap-2 text-slate-700">
+                      <CalendarDays className="h-4 w-4 text-emerald-700" />
+                      <span className="text-xs font-bold uppercase tracking-[0.18em]">Date</span>
+                    </div>
+                    <p className="mt-2 text-sm font-semibold text-slate-900">{formatDateTime(currentSettings?.eventDate)}</p>
+                  </div>
+                  <div className="rounded-2xl border border-slate-200 p-4">
+                    <div className="flex items-center gap-2 text-slate-700">
+                      <Clock className="h-4 w-4 text-emerald-700" />
+                      <span className="text-xs font-bold uppercase tracking-[0.18em]">Expiry</span>
+                    </div>
+                    <p className="mt-2 text-sm font-semibold text-slate-900">{formatDateTime(currentSettings?.expiresAt)}</p>
+                  </div>
+                </div>
+                <div className="rounded-2xl border border-slate-200 p-4">
+                  <div className="flex items-center gap-2 text-slate-700">
+                    <MapPin className="h-4 w-4 text-emerald-700" />
+                    <span className="text-xs font-bold uppercase tracking-[0.18em]">Venue</span>
+                  </div>
+                  <p className="mt-2 text-sm font-semibold text-slate-900">{currentSettings?.venue || "Not set"}</p>
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+        </section>
+
+        <section className="grid gap-8 xl:grid-cols-[1.05fr_1.45fr]">
+          <Card className="border-0 bg-white/88 shadow-xl backdrop-blur">
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2 text-slate-900">
+                <ShieldCheck className="h-5 w-5 text-emerald-700" />
+                Event settings
+              </CardTitle>
+              <CardDescription>
+                These admin-entered details are merged with participant data to generate each downloadable QR card.
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <div className="grid gap-4 sm:grid-cols-2">
+                <div className="space-y-2">
+                  <label className="text-sm font-semibold text-slate-700">Event code</label>
+                  <Input value={eventForm.eventCode} onChange={(e) => setEventForm((prev) => ({ ...prev, eventCode: e.target.value }))} placeholder="MCN-2026" />
+                </div>
+                <div className="space-y-2">
+                  <label className="text-sm font-semibold text-slate-700">Event title</label>
+                  <Input value={eventForm.eventTitle} onChange={(e) => setEventForm((prev) => ({ ...prev, eventTitle: e.target.value }))} placeholder="Annual Networking Gala" />
+                </div>
+              </div>
+
+              <div className="space-y-2">
+                <label className="text-sm font-semibold text-slate-700">Subtitle</label>
+                <Input value={eventForm.eventSubtitle} onChange={(e) => setEventForm((prev) => ({ ...prev, eventSubtitle: e.target.value }))} placeholder="Department of Computer Science" />
+              </div>
+
+              <div className="grid gap-4 sm:grid-cols-2">
+                <div className="space-y-2">
+                  <label className="text-sm font-semibold text-slate-700">Event date</label>
+                  <Input type="datetime-local" value={eventForm.eventDate} onChange={(e) => setEventForm((prev) => ({ ...prev, eventDate: e.target.value }))} />
+                </div>
+                <div className="space-y-2">
+                  <label className="text-sm font-semibold text-slate-700">Event time</label>
+                  <Input type="datetime-local" value={eventForm.eventTime} onChange={(e) => setEventForm((prev) => ({ ...prev, eventTime: e.target.value }))} />
+                </div>
+              </div>
+
+              <div className="grid gap-4 sm:grid-cols-2">
+                <div className="space-y-2">
+                  <label className="text-sm font-semibold text-slate-700">Venue</label>
+                  <Input value={eventForm.venue} onChange={(e) => setEventForm((prev) => ({ ...prev, venue: e.target.value }))} placeholder="Murray College Main Hall" />
+                </div>
+                <div className="space-y-2">
+                  <label className="text-sm font-semibold text-slate-700">Card expiry</label>
+                  <Input type="datetime-local" value={eventForm.expiresAt} onChange={(e) => setEventForm((prev) => ({ ...prev, expiresAt: e.target.value }))} />
+                </div>
+              </div>
+
+              <div className="space-y-2">
+                <label className="text-sm font-semibold text-slate-700">Instructions</label>
+                <Textarea value={eventForm.instructions} onChange={(e) => setEventForm((prev) => ({ ...prev, instructions: e.target.value }))} placeholder="Bring your student ID, arrive 30 minutes early, and present this QR pass at entry." />
+              </div>
+
+              <div className="space-y-2">
+                <label className="text-sm font-semibold text-slate-700">Contact / support info</label>
+                <Textarea value={eventForm.contactInfo} onChange={(e) => setEventForm((prev) => ({ ...prev, contactInfo: e.target.value }))} placeholder="Event desk: 0300-1234567 | support@murraycollege.edu" />
+              </div>
+
+              <Button
+                onClick={handleSaveEventSettings}
+                disabled={updateEventSettingsMutation.isPending}
+                className="w-full bg-[#173f31] hover:bg-[#0f2b21] text-white"
+              >
+                {updateEventSettingsMutation.isPending ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Save className="mr-2 h-4 w-4" />}
+                Save event settings
+              </Button>
+            </CardContent>
+          </Card>
+
+          <Card className="border-0 bg-white/88 shadow-xl backdrop-blur">
+            <CardHeader className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
+              <div>
+                <CardTitle className="text-slate-900">Payment submissions</CardTitle>
+                <CardDescription>
+                  Approve only after the active event details above are correct.
+                </CardDescription>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                <Button variant={filterStatus === undefined ? "default" : "outline"} onClick={() => setFilterStatus(undefined)} className={filterStatus === undefined ? "bg-[#173f31] hover:bg-[#0f2b21]" : ""}>All</Button>
+                <Button variant={filterStatus === "pending" ? "default" : "outline"} onClick={() => setFilterStatus("pending")} className={filterStatus === "pending" ? "bg-yellow-600 hover:bg-yellow-700" : ""}>Pending</Button>
+                <Button variant={filterStatus === "approved" ? "default" : "outline"} onClick={() => setFilterStatus("approved")} className={filterStatus === "approved" ? "bg-green-600 hover:bg-green-700" : ""}>Approved</Button>
+                <Button variant={filterStatus === "rejected" ? "default" : "outline"} onClick={() => setFilterStatus("rejected")} className={filterStatus === "rejected" ? "bg-red-600 hover:bg-red-700" : ""}>Rejected</Button>
+              </div>
+            </CardHeader>
+            <CardContent className="pt-0">
+              {!eventReady ? (
+                <div className="mb-5 rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
+                  Set the active event details first. Approval is blocked until the card content is configured.
+                </div>
+              ) : null}
+
+              {payments.length === 0 ? (
+                <div className="py-16 text-center text-slate-500">No payments found.</div>
+              ) : (
+                <div className="overflow-x-auto">
+                  <table className="w-full min-w-[760px]">
+                    <thead>
+                      <tr className="border-b border-slate-200 text-left">
+                        <th className="px-4 py-3 text-sm font-semibold text-slate-600">Participant</th>
+                        <th className="px-4 py-3 text-sm font-semibold text-slate-600">Roll</th>
+                        <th className="px-4 py-3 text-sm font-semibold text-slate-600">Payment</th>
+                        <th className="px-4 py-3 text-sm font-semibold text-slate-600">Status</th>
+                        <th className="px-4 py-3 text-sm font-semibold text-slate-600">Action</th>
                       </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            )}
-          </CardContent>
-        </Card>
+                    </thead>
+                    <tbody>
+                      {payments.map((payment) => (
+                        <tr key={payment._id?.toString()} className="border-b border-slate-100 hover:bg-slate-50/70">
+                          <td className="px-4 py-4">
+                            <p className="font-semibold text-slate-900">{payment.user?.name || "N/A"}</p>
+                            <p className="text-sm text-slate-500">{payment.user?.email || "No email"}</p>
+                          </td>
+                          <td className="px-4 py-4 text-sm font-semibold text-slate-800">{payment.participant?.rollNumber}</td>
+                          <td className="px-4 py-4 text-sm text-slate-700">{payment.paymentMethod}</td>
+                          <td className="px-4 py-4">
+                            <div className="flex items-center gap-2">
+                              {getStatusIcon(payment.status)}
+                              <Badge className={getStatusColor(payment.status)}>{payment.status}</Badge>
+                            </div>
+                          </td>
+                          <td className="px-4 py-4">
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              onClick={() => payment._id && setSelectedPaymentId(payment._id.toString())}
+                              className="text-blue-700"
+                            >
+                              <Eye className="mr-2 h-4 w-4" />
+                              Review
+                            </Button>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </CardContent>
+          </Card>
+        </section>
       </div>
 
-      {/* Payment Detail Dialog */}
       <Dialog open={!!selectedPaymentId} onOpenChange={(open) => !open && setSelectedPaymentId(null)}>
-        <DialogContent className="max-w-2xl">
+        <DialogContent className="max-w-3xl">
           <DialogHeader>
-            <DialogTitle>Payment Details</DialogTitle>
-            <DialogDescription>Review and verify this payment submission</DialogDescription>
+            <DialogTitle>Payment review</DialogTitle>
+            <DialogDescription>Confirm the payment, then generate a QR invitation card using the active event settings.</DialogDescription>
           </DialogHeader>
 
           {selectedPayment && (
             <div className="space-y-6">
-              {/* Participant Info */}
-              <div className="grid grid-cols-2 gap-4">
+              <div className="grid gap-4 sm:grid-cols-2">
                 <div>
-                  <p className="text-sm text-gray-600 font-semibold mb-1">Name</p>
-                  <p className="font-semibold text-gray-900">{selectedPayment.user?.name}</p>
+                  <p className="text-sm font-semibold text-slate-500">Name</p>
+                  <p className="font-semibold text-slate-900">{selectedPayment.user?.name}</p>
                 </div>
                 <div>
-                  <p className="text-sm text-gray-600 font-semibold mb-1">Email</p>
-                  <p className="font-semibold text-gray-900">{selectedPayment.user?.email}</p>
+                  <p className="text-sm font-semibold text-slate-500">Email</p>
+                  <p className="font-semibold text-slate-900">{selectedPayment.user?.email}</p>
                 </div>
                 <div>
-                  <p className="text-sm text-gray-600 font-semibold mb-1">Roll Number</p>
-                  <p className="font-semibold text-gray-900">{selectedPayment.participant?.rollNumber}</p>
+                  <p className="text-sm font-semibold text-slate-500">Roll number</p>
+                  <p className="font-semibold text-slate-900">{selectedPayment.participant?.rollNumber}</p>
                 </div>
                 <div>
-                  <p className="text-sm text-gray-600 font-semibold mb-1">Phone / WhatsApp</p>
-                  <p className="font-semibold text-gray-900">{selectedPayment.participant?.phone || "N/A"}</p>
+                  <p className="text-sm font-semibold text-slate-500">Phone / WhatsApp</p>
+                  <p className="font-semibold text-slate-900">{selectedPayment.participant?.phone || "N/A"}</p>
                 </div>
                 <div>
-                  <p className="text-sm text-gray-600 font-semibold mb-1">Semester</p>
-                  <p className="font-semibold text-gray-900">{selectedPayment.participant?.semester}</p>
+                  <p className="text-sm font-semibold text-slate-500">Semester</p>
+                  <p className="font-semibold text-slate-900">{selectedPayment.participant?.semester}</p>
                 </div>
                 <div>
-                  <p className="text-sm text-gray-600 font-semibold mb-1">Shift</p>
-                  <p className="font-semibold text-gray-900 capitalize">{selectedPayment.participant?.shift}</p>
+                  <p className="text-sm font-semibold text-slate-500">Shift</p>
+                  <p className="font-semibold text-slate-900 capitalize">{selectedPayment.participant?.shift}</p>
                 </div>
               </div>
 
-              {/* Payment Info */}
+              <div className="rounded-2xl border border-emerald-200 bg-emerald-50 p-4">
+                <p className="text-xs font-bold uppercase tracking-[0.22em] text-emerald-700">Card will use</p>
+                <p className="mt-2 text-lg font-bold text-slate-900">{currentSettings?.eventTitle || "No event configured"}</p>
+                <p className="mt-1 text-sm text-slate-600">{formatDateTime(currentSettings?.eventDate)} at {currentSettings?.venue || "Venue missing"}</p>
+                <p className="mt-1 text-sm text-slate-600">Expiry: {formatDateTime(currentSettings?.expiresAt)}</p>
+              </div>
+
               <div className="border-t pt-4">
-                <p className="font-semibold text-gray-900 mb-3">Payment Information</p>
-                <div className="grid grid-cols-2 gap-4">
-                  <div>
-                    <p className="text-sm text-gray-600 font-semibold mb-1">Payment Method</p>
-                    <p className="font-semibold text-gray-900">{selectedPayment.paymentMethod}</p>
-                  </div>
-                  <div>
-                    <p className="text-sm text-gray-600 font-semibold mb-1">Account Name</p>
-                    <p className="font-semibold text-gray-900">{selectedPayment.accountName}</p>
-                  </div>
-                  <div className="col-span-2">
-                    <p className="text-sm text-gray-600 font-semibold mb-1">Account Number / Transaction ID</p>
-                    <p className="font-semibold text-gray-900">{selectedPayment.accountNumber}</p>
-                  </div>
+                <p className="mb-3 font-semibold text-slate-900">Payment proof</p>
+                <div className="overflow-hidden rounded-xl border border-slate-200 bg-slate-50">
+                  <img src={selectedPayment.screenshotUrl} alt="Transaction screenshot" className="max-h-[560px] w-full object-contain" />
                 </div>
               </div>
 
-              {/* Screenshot */}
-              <div className="border-t pt-4">
-                <p className="font-semibold text-gray-900 mb-3">Transaction Screenshot</p>
-                <div className="bg-gray-50 flex justify-center p-2 rounded-lg border border-gray-300">
-                   <img
-                     src={selectedPayment.screenshotUrl}
-                     alt="Transaction screenshot"
-                     className="w-full max-h-[600px] object-contain rounded"
-                   />
-                </div>
-              </div>
-
-              {/* Action Buttons */}
               {selectedPayment.status === "pending" && (
-                <div className="border-t pt-4 space-y-3">
+                <div className="space-y-3 border-t pt-4">
                   <Button
                     onClick={() => selectedPayment._id && handleApprove(selectedPayment._id.toString())}
-                    disabled={isProcessing}
+                    disabled={isProcessing || !eventReady}
                     className="w-full bg-green-600 hover:bg-green-700 text-white"
                   >
-                    {isProcessing ? (
-                      <>
-                        <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                        Processing...
-                      </>
-                    ) : (
-                      <>
-                        <CheckCircle2 className="mr-2 h-4 w-4" />
-                        Approve Payment
-                      </>
-                    )}
+                    {isProcessing ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <CheckCircle2 className="mr-2 h-4 w-4" />}
+                    Approve and generate card
                   </Button>
 
                   <div>
-                    <label className="text-sm font-semibold text-gray-700 mb-2 block">
-                      Rejection Reason (if rejecting)
-                    </label>
+                    <label className="mb-2 block text-sm font-semibold text-slate-700">Rejection reason</label>
                     <Textarea
                       placeholder="Explain why this payment is being rejected..."
                       value={rejectionReason}
@@ -382,17 +508,8 @@ export default function AdminDashboard() {
                       disabled={isProcessing}
                       className="w-full bg-red-600 hover:bg-red-700 text-white"
                     >
-                      {isProcessing ? (
-                        <>
-                          <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                          Processing...
-                        </>
-                      ) : (
-                        <>
-                          <XCircle className="mr-2 h-4 w-4" />
-                          Reject Payment
-                        </>
-                      )}
+                      {isProcessing ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <XCircle className="mr-2 h-4 w-4" />}
+                      Reject payment
                     </Button>
                   </div>
                 </div>

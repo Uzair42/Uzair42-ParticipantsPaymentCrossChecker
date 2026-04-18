@@ -242,6 +242,15 @@ export default function ParticipantDashboard() {
                   semester={profile?.semester || ""}
                   shift={profile?.shift || ""}
                   qrCodeValue={invitationCard.qrCodeData}
+                  eventCode={invitationCard.eventCode}
+                  eventTitle={invitationCard.eventTitle}
+                  eventSubtitle={invitationCard.eventSubtitle}
+                  eventDate={invitationCard.eventDate}
+                  eventTime={invitationCard.eventTime}
+                  venue={invitationCard.venue}
+                  expiresAt={invitationCard.expiresAt}
+                  instructions={invitationCard.instructions}
+                  contactInfo={invitationCard.contactInfo}
                 />
               </div>
             </CardContent>
