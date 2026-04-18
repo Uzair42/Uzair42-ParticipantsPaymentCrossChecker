@@ -164,11 +164,12 @@ export async function upsertUser(user: Partial<Omit<User, "_id" | "createdAt" | 
     { upsert: true, returnDocument: "after" }
   );
 
-  if (!result || !result.value) {
+  const doc = result?.value || result;
+  if (!doc || !doc._id) {
     throw new Error("Failed to upsert user");
   }
 
-  return result.value as User;
+  return doc as User;
 }
 
 export async function getUserByOpenId(openId: string): Promise<User | null> {
@@ -279,7 +280,8 @@ export async function updatePaymentSubmission(
     { returnDocument: "after" }
   );
 
-  return result && result.value ? (result.value as PaymentSubmission) : null;
+  const doc = result?.value || result;
+  return doc && doc._id ? (doc as PaymentSubmission) : null;
 }
 
 export async function createInvitationCard(card: Omit<InvitationCard, "_id" | "createdAt">): Promise<InvitationCard> {
@@ -325,5 +327,6 @@ export async function promoteUserToAdmin(userId: ObjectId): Promise<User | null>
     { returnDocument: "after" }
   );
 
-  return result && result.value ? (result.value as User) : null;
+  const doc = result?.value || result;
+  return doc && doc._id ? (doc as User) : null;
 }

@@ -304,8 +304,16 @@ export default function AdminDashboard() {
                   <p className="font-semibold text-gray-900">{selectedPayment.participant?.rollNumber}</p>
                 </div>
                 <div>
+                  <p className="text-sm text-gray-600 font-semibold mb-1">Phone / WhatsApp</p>
+                  <p className="font-semibold text-gray-900">{selectedPayment.participant?.phone || "N/A"}</p>
+                </div>
+                <div>
                   <p className="text-sm text-gray-600 font-semibold mb-1">Semester</p>
                   <p className="font-semibold text-gray-900">{selectedPayment.participant?.semester}</p>
+                </div>
+                <div>
+                  <p className="text-sm text-gray-600 font-semibold mb-1">Shift</p>
+                  <p className="font-semibold text-gray-900 capitalize">{selectedPayment.participant?.shift}</p>
                 </div>
               </div>
 
@@ -322,7 +330,7 @@ export default function AdminDashboard() {
                     <p className="font-semibold text-gray-900">{selectedPayment.accountName}</p>
                   </div>
                   <div className="col-span-2">
-                    <p className="text-sm text-gray-600 font-semibold mb-1">Account Number</p>
+                    <p className="text-sm text-gray-600 font-semibold mb-1">Account Number / Transaction ID</p>
                     <p className="font-semibold text-gray-900">{selectedPayment.accountNumber}</p>
                   </div>
                 </div>
@@ -331,11 +339,13 @@ export default function AdminDashboard() {
               {/* Screenshot */}
               <div className="border-t pt-4">
                 <p className="font-semibold text-gray-900 mb-3">Transaction Screenshot</p>
-                <img
-                  src={selectedPayment.screenshotUrl}
-                  alt="Transaction screenshot"
-                  className="w-full border border-gray-300 rounded-lg max-h-96 object-cover"
-                />
+                <div className="bg-gray-50 flex justify-center p-2 rounded-lg border border-gray-300">
+                   <img
+                     src={selectedPayment.screenshotUrl}
+                     alt="Transaction screenshot"
+                     className="w-full max-h-[600px] object-contain rounded"
+                   />
+                </div>
               </div>
 
               {/* Action Buttons */}

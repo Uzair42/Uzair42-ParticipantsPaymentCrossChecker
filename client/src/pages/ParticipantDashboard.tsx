@@ -212,29 +212,21 @@ export default function ParticipantDashboard() {
               </CardDescription>
             </CardHeader>
             <CardContent className="pt-6">
-              <div className="bg-green-50 border border-green-200 rounded-lg p-4 mb-6">
-                <p className="text-sm text-green-900">
-                  Your invitation card is ready! Download it in your preferred format and present it at the event entrance.
+              <div className="bg-green-50 border border-green-200 rounded-lg p-4 mb-6 text-center">
+                <p className="text-sm text-green-900 font-medium">
+                  Your Official Ticket is active! Use the buttons below the pass to download it for offline use.
                 </p>
               </div>
 
-              <div className="flex gap-3">
-                <Button
-                  onClick={() => handleDownloadCard("pdf")}
-                  disabled={isDownloading}
-                  className="flex-1 bg-green-600 hover:bg-green-700 text-white"
-                >
-                  <Download className="mr-2 h-4 w-4" />
-                  Download as PDF
-                </Button>
-                <Button
-                  onClick={() => handleDownloadCard("image")}
-                  disabled={isDownloading}
-                  className="flex-1 bg-green-600 hover:bg-green-700 text-white"
-                >
-                  <Download className="mr-2 h-4 w-4" />
-                  Download as Image
-                </Button>
+              <div className="mt-8 flex justify-center w-full">
+                <InvitationCard
+                  participantName={user?.name || "Participant"}
+                  participantEmail={profile?.email || ""}
+                  rollNumber={profile?.rollNumber || ""}
+                  semester={profile?.semester || ""}
+                  shift={profile?.shift || ""}
+                  qrCodeValue={invitationCard.qrCodeData}
+                />
               </div>
             </CardContent>
           </Card>

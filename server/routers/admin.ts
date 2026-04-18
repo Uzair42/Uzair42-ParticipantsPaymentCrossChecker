@@ -76,6 +76,7 @@ export const adminRouter = router({
                 rollNumber: participant?.rollNumber,
                 semester: participant?.semester,
                 shift: participant?.shift,
+                phone: participant?.phone,
               },
               user: {
                 name: user?.name,
@@ -155,7 +156,7 @@ export const adminRouter = router({
       requireAdmin(ctx.user?.role);
 
       try {
-        const adminId = getUserObjectId(ctx.user?.id);
+        const adminId = getUserObjectId(ctx.user?._id);
         const paymentId = new ObjectId(input.paymentId);
 
         // Get payment
@@ -233,7 +234,7 @@ export const adminRouter = router({
       requireAdmin(ctx.user?.role);
 
       try {
-        const adminId = getUserObjectId(ctx.user?.id);
+        const adminId = getUserObjectId(ctx.user?._id);
         const paymentId = new ObjectId(input.paymentId);
 
         // Get payment

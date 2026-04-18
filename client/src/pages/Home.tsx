@@ -5,9 +5,21 @@ import { getLoginUrl } from "@/const";
 import { useLocation } from "wouter";
 import { CheckCircle2, Users, Building, ShieldCheck, ArrowRight } from "lucide-react";
 
+import { useEffect } from "react";
+
 export default function Home() {
   const { user, isAuthenticated } = useAuth();
   const [, navigate] = useLocation();
+
+  useEffect(() => {
+    if (isAuthenticated && user) {
+      if (user.role === "admin") {
+        navigate("/admin");
+      } else {
+        navigate("/dashboard");
+      }
+    }
+  }, [isAuthenticated, user, navigate]);
 
   return (
     <div className="min-h-screen bg-slate-50 flex flex-col">
