@@ -71,10 +71,10 @@ export default function Home() {
               {!isAuthenticated ? (
                 <>
                   <Button
-                    onClick={() => navigate("/register")}
+                    onClick={() => navigate(getLoginUrl())}
                     className="bg-blue-600 hover:bg-blue-700 text-white px-8 py-6 text-lg rounded-lg"
                   >
-                    Participant Registration
+                    Start Registration (Sign In)
                     <ArrowRight className="ml-2 w-5 h-5" />
                   </Button>
                   <Button
@@ -82,7 +82,7 @@ export default function Home() {
                     variant="outline"
                     className="px-8 py-6 text-lg rounded-lg border-2 border-slate-300 bg-white"
                   >
-                    Staff / User Login
+                    Staff / Admin Login
                   </Button>
                 </>
               ) : user?.role === "admin" ? (

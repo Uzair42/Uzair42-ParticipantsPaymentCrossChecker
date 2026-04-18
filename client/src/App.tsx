@@ -44,7 +44,9 @@ function Router() {
     <Switch>
       <Route path={"/"} component={Home} />
       <Route path={"/auth"} component={Auth} />
-      <Route path={"/register"} component={Register} />
+      <Route path={"/register"}>
+        {() => <ProtectedRoute component={Register} />}
+      </Route>
       <Route path={"/submit-payment"}>
         {() => <ProtectedRoute component={SubmitPayment} />}
       </Route>
