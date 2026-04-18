@@ -107,10 +107,10 @@ export default function Home() {
             <Card className="border-0 shadow-md">
               <CardHeader className="pb-2">
                 <CheckCircle2 className="w-8 h-8 text-green-600 mb-2" />
-                <CardTitle className="text-lg">Fee Verification</CardTitle>
+                <CardTitle className="text-lg">Students & CR Helper</CardTitle>
               </CardHeader>
               <CardContent>
-                <p className="text-sm text-slate-600">Centralized payment screening and official approval workflow.</p>
+                <p className="text-sm text-slate-600">Easily verify your event payments whether they were submitted offline via cash to CRs or online.</p>
               </CardContent>
             </Card>
 

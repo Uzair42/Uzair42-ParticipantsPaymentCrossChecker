@@ -27,8 +27,13 @@ export default function Auth() {
       setIsLoading(true);
       await googleLoginMutation.mutateAsync({ token: credentialResponse.credential });
       await utils.auth.me.invalidate();
+      const user = await utils.auth.me.fetch();
       toast.success("Successfully logged in with Google!");
-      navigate("/");
+      if (user?.role === "admin") {
+        navigate("/admin");
+      } else {
+        navigate("/dashboard");
+      }
     } catch (error: any) {
       toast.error(error.message || "Google login failed");
     } finally {
@@ -46,10 +51,15 @@ export default function Auth() {
         toast.success("Successfully logged in!");
       } else {
         await registerMutation.mutateAsync({ name, email, password });
-        toast.success("Successfully registered!");
+        toast.success("Successfully signed up!");
       }
       await utils.auth.me.invalidate();
-      navigate("/");
+      const user = await utils.auth.me.fetch();
+      if (user?.role === "admin") {
+        navigate("/admin");
+      } else {
+        navigate("/dashboard");
+      }
     } catch (error: any) {
       toast.error(error.message || "Authentication failed");
     } finally {

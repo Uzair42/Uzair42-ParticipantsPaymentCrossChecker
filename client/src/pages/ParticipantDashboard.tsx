@@ -34,6 +34,12 @@ export default function ParticipantDashboard() {
   const paymentStatus = paymentStatusQuery.data;
   const invitationCard = invitationCardQuery.data;
 
+  // Auto-redirect to academic details registration if profile is missing
+  if (!profile && profileQuery.isSuccess) {
+    navigate("/register");
+    return null;
+  }
+
   const getStatusIcon = (status: string) => {
     switch (status) {
       case "approved":
