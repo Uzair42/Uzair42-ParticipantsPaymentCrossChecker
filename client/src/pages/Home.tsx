@@ -27,12 +27,12 @@ export default function Home() {
               <Ticket className="h-5 w-5" />
             </div>
             <div>
-              <p className="text-xs font-bold uppercase tracking-[0.24em] text-emerald-800">Event access</p>
+              <p className="text-xs font-bold uppercase tracking-[0.24em] text-emerald-800">Bicho Gang 7.0</p>
               <p className="text-lg font-black uppercase tracking-[0.08em]">Murray College Pass Desk</p>
             </div>
           </div>
           <div className="rounded-full border border-emerald-200 bg-white px-4 py-2 text-xs font-semibold uppercase tracking-[0.18em] text-emerald-800">
-            Participant-first flow
+             MK20:MA21:HA34:HH37:MU42:AR45:MD49 
           </div>
         </div>
       </header>
@@ -147,6 +147,25 @@ export default function Home() {
           </div>
         </section>
       </main>
+      <footer className="border-t border-white/40 bg-white/70 backdrop-blur-xl">
+        <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
+          <div className="flex flex-col items-center justify-between gap-4 sm:flex-row">
+        <div className="flex items-center gap-3">
+          <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-[#173f31] text-white">
+            <Ticket className="h-4 w-4" />
+          </div>
+          <div>
+            <p className="text-xs font-bold uppercase tracking-[0.24em] text-emerald-800">Bicho Gang 7.0</p>
+            <p className="text-sm font-black uppercase tracking-[0.08em]">Murray College Pass Desk</p>
+          </div>
+        </div>
+        <div className="text-center sm:text-right">
+          <p className="text-xs text-slate-600">© 2026 Bicho Gang. All rights reserved.</p>
+          <p className="mt-1 text-xs text-slate-500"> MK20:MA21:HA34:HH37:MU42:AR45:MD49  </p>
+        </div>
+          </div>
+        </div>
+      </footer>
     </div>
   );
 }
