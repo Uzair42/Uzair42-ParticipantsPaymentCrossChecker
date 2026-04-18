@@ -433,4 +433,4 @@ If you encounter any issues during setup or deployment:
 
 **Built with ❤️ for seamless event management**
 
-Last Updated: April 2024
+Last Updated: April 2026
