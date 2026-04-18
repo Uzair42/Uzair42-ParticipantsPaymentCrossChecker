@@ -1,10 +1,8 @@
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { useAuth } from "@/_core/hooks/useAuth";
-import { getLoginUrl } from "@/const";
 import { useLocation } from "wouter";
 import { CheckCircle2, Users, Building, ShieldCheck, ArrowRight } from "lucide-react";
-
 import { useEffect } from "react";
 
 export default function Home() {
@@ -48,8 +46,8 @@ export default function Home() {
                 )}
               </>
             ) : (
-              <Button onClick={() => navigate(getLoginUrl())} className="bg-slate-800 text-white hover:bg-slate-700">
-                System Login
+              <Button onClick={() => navigate("/auth")} variant="outline" className="border-slate-300">
+                Admin Login
               </Button>
             )}
           </div>
@@ -71,18 +69,18 @@ export default function Home() {
               {!isAuthenticated ? (
                 <>
                   <Button
-                    onClick={() => navigate(getLoginUrl())}
+                    onClick={() => navigate("/register")}
                     className="bg-blue-600 hover:bg-blue-700 text-white px-8 py-6 text-lg rounded-lg"
                   >
-                    Start Registration (Sign In)
+                    Register Now
                     <ArrowRight className="ml-2 w-5 h-5" />
                   </Button>
                   <Button
-                    onClick={() => navigate(getLoginUrl())}
+                    onClick={() => navigate("/participant-login")}
                     variant="outline"
                     className="px-8 py-6 text-lg rounded-lg border-2 border-slate-300 bg-white"
                   >
-                    Admin Login
+                    Already Registered? Sign In
                   </Button>
                 </>
               ) : user?.role === "admin" ? (

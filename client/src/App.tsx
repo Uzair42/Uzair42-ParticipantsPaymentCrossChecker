@@ -6,9 +6,11 @@ import ErrorBoundary from "./components/ErrorBoundary";
 import { ThemeProvider } from "./contexts/ThemeContext";
 import Home from "./pages/Home";
 import Register from "./pages/Register";
+import ParticipantLogin from "./pages/ParticipantLogin";
 import SubmitPayment from "./pages/SubmitPayment";
 import ParticipantDashboard from "./pages/ParticipantDashboard";
 import AdminDashboard from "./pages/AdminDashboard";
+import Auth from "./pages/Auth";
 import { useAuth } from "./_core/hooks/useAuth";
 import { Loader2 } from "lucide-react";
 
@@ -27,7 +29,13 @@ function ProtectedRoute({ component: Component, requiredRole }: { component: Rea
   }
 
   if (!user) {
-    return <NotFound />;
+    // Redirect participants to participant-login, admins to /auth
+    if (requiredRole === "admin") {
+      window.location.href = "/auth";
+    } else {
+      window.location.href = "/participant-login";
+    }
+    return null;
   }
 
   if (requiredRole && user.role !== requiredRole) {
@@ -37,27 +45,26 @@ function ProtectedRoute({ component: Component, requiredRole }: { component: Rea
   return <Component />;
 }
 
-import Auth from "./pages/Auth";
-
 function Router() {
   return (
     <Switch>
       <Route path={"/"} component={Home} />
+      {/* Public routes — no auth needed */}
+      <Route path={"/register"} component={Register} />
+      <Route path={"/participant-login"} component={ParticipantLogin} />
       <Route path={"/auth"} component={Auth} />
-      <Route path={"/register"}>
-        {() => <ProtectedRoute component={Register} />}
-      </Route>
+      {/* Participant routes — need session (auto-set after registration) */}
       <Route path={"/submit-payment"}>
         {() => <ProtectedRoute component={SubmitPayment} />}
       </Route>
       <Route path={"/dashboard"}>
         {() => <ProtectedRoute component={ParticipantDashboard} />}
       </Route>
+      {/* Admin routes */}
       <Route path={"/admin"}>
         {() => <ProtectedRoute component={AdminDashboard} requiredRole="admin" />}
       </Route>
       <Route path={"/404"} component={NotFound} />
-      {/* Final fallback route */}
       <Route component={NotFound} />
     </Switch>
   );
@@ -68,7 +75,6 @@ function App() {
     <ErrorBoundary>
       <ThemeProvider
         defaultTheme="light"
-        // switchable
       >
         <TooltipProvider>
           <Toaster />

@@ -1,12 +1,15 @@
 import { z } from "zod";
 import { publicProcedure, router } from "../_core/trpc";
-import { getDb, getUserByEmail, upsertUser } from "../mongodb";
+import { getDb, getUserByEmail, upsertUser, getParticipantByUserId, createParticipant } from "../mongodb";
 import bcrypt from "bcryptjs";
 import { nanoid } from "nanoid";
 import { ONE_YEAR_MS, COOKIE_NAME } from "@shared/const";
 import { sdk } from "../_core/sdk";
 import { getSessionCookieOptions } from "../_core/cookies";
 import { OAuth2Client } from "google-auth-library";
+
+const SEMESTERS = z.enum(["2", "4", "6", "8", "ADP"]);
+const SHIFTS = z.enum(["morning", "evening"]);
 
 export const authRouter = router({
   me: publicProcedure.query(({ ctx }) => ctx.user),
@@ -16,7 +19,111 @@ export const authRouter = router({
     ctx.res.clearCookie(COOKIE_NAME, { ...cookieOptions, maxAge: -1 });
     return { success: true } as const;
   }),
-  
+
+  /**
+   * Participant registration — NO Google, NO password.
+   * Creates user + participant record + auto-logs them in with a session cookie.
+   */
+  participantRegister: publicProcedure
+    .input(
+      z.object({
+        name: z.string().min(1, "Name is required"),
+        email: z.string().email("Valid email is required"),
+        phone: z.string().min(10, "Valid phone number is required"),
+        rollNumber: z.string().min(1, "Roll number is required"),
+        semester: SEMESTERS,
+        shift: SHIFTS,
+      })
+    )
+    .mutation(async ({ input, ctx }) => {
+      const db = await getDb();
+
+      // Check if email already registered
+      const existing = await getUserByEmail(input.email);
+      if (existing) {
+        // Check if they already have a participant record
+        const existingParticipant = await getParticipantByUserId(existing._id!);
+        if (existingParticipant) {
+          // Auto-login existing participant
+          const sessionToken = await sdk.createSessionToken(existing.openId, {
+            name: existing.name,
+            expiresInMs: ONE_YEAR_MS,
+          });
+          const cookieOptions = getSessionCookieOptions(ctx.req);
+          ctx.res.cookie(COOKIE_NAME, sessionToken, { ...cookieOptions, maxAge: ONE_YEAR_MS });
+          return { success: false, error: "Already registered. You have been signed in.", participant: existingParticipant };
+        }
+      }
+
+      // Create user record (or get existing)
+      const openId = existing?.openId || `participant_${nanoid()}`;
+      const user = await upsertUser({
+        openId,
+        name: input.name,
+        email: input.email,
+        loginMethod: "direct",
+        role: "participant",
+      });
+
+      // Create participant record
+      const participant = await createParticipant({
+        userId: user._id!,
+        name: input.name,
+        email: input.email,
+        phone: input.phone,
+        rollNumber: input.rollNumber,
+        semester: input.semester,
+        shift: input.shift,
+      });
+
+      // Auto-login: set session cookie
+      const sessionToken = await sdk.createSessionToken(openId, {
+        name: input.name,
+        expiresInMs: ONE_YEAR_MS,
+      });
+      const cookieOptions = getSessionCookieOptions(ctx.req);
+      ctx.res.cookie(COOKIE_NAME, sessionToken, { ...cookieOptions, maxAge: ONE_YEAR_MS });
+
+      return { success: true, participant };
+    }),
+
+  /**
+   * Participant sign-in — just email + roll number, no password needed.
+   */
+  participantLogin: publicProcedure
+    .input(
+      z.object({
+        email: z.string().email("Valid email is required"),
+        rollNumber: z.string().min(1, "Roll number is required"),
+      })
+    )
+    .mutation(async ({ input, ctx }) => {
+      const db = await getDb();
+      const user = await getUserByEmail(input.email);
+      if (!user) {
+        throw new Error("No account found with this email. Please register first.");
+      }
+
+      // Verify roll number matches
+      const participant = await getParticipantByUserId(user._id!);
+      if (!participant || participant.rollNumber !== input.rollNumber) {
+        throw new Error("Email and roll number do not match our records.");
+      }
+
+      // Set session cookie
+      const sessionToken = await sdk.createSessionToken(user.openId, {
+        name: user.name,
+        expiresInMs: ONE_YEAR_MS,
+      });
+      const cookieOptions = getSessionCookieOptions(ctx.req);
+      ctx.res.cookie(COOKIE_NAME, sessionToken, { ...cookieOptions, maxAge: ONE_YEAR_MS });
+
+      return { success: true, user: { name: user.name, email: user.email, role: user.role } };
+    }),
+
+  /**
+   * Admin login with email + password
+   */
   login: publicProcedure
     .input(z.object({ email: z.string().email(), password: z.string() }))
     .mutation(async ({ input, ctx }) => {
@@ -39,6 +146,9 @@ export const authRouter = router({
       return { success: true, user };
     }),
     
+  /**
+   * Admin registration with email + password
+   */
   register: publicProcedure
     .input(z.object({ name: z.string(), email: z.string().email(), password: z.string().min(6) }))
     .mutation(async ({ input, ctx }) => {
@@ -69,6 +179,9 @@ export const authRouter = router({
       return { success: true };
     }),
 
+  /**
+   * Google login (for admins only now)
+   */
   googleLogin: publicProcedure
     .input(z.object({ token: z.string() }))
     .mutation(async ({ input, ctx }) => {

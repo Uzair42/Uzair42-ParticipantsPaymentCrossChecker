@@ -1,0 +1,112 @@
+import { useState } from "react";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { toast } from "sonner";
+import { useLocation } from "wouter";
+import { trpc } from "@/lib/trpc";
+import { Loader2, UserCircle, ArrowRight } from "lucide-react";
+
+export default function ParticipantLogin() {
+  const [email, setEmail] = useState("");
+  const [rollNumber, setRollNumber] = useState("");
+  const [isLoading, setIsLoading] = useState(false);
+  const [, navigate] = useLocation();
+
+  const utils = trpc.useUtils();
+  const loginMutation = trpc.auth.participantLogin.useMutation();
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setIsLoading(true);
+
+    try {
+      await loginMutation.mutateAsync({ email, rollNumber });
+      await utils.auth.me.invalidate();
+      toast.success("Welcome back!");
+      navigate("/dashboard", { replace: true });
+    } catch (error: any) {
+      toast.error(error.message || "Sign in failed. Check your email & roll number.");
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  return (
+    <div className="min-h-screen bg-gradient-to-br from-slate-50 to-slate-100 flex items-center justify-center p-4">
+      <Card className="w-full max-w-md shadow-2xl border-0 overflow-hidden">
+        <CardHeader className="bg-gradient-to-r from-purple-700 to-purple-800 text-white pt-8 pb-6 text-center">
+          <div className="inline-flex items-center justify-center w-14 h-14 bg-white/20 rounded-full mx-auto mb-4">
+            <UserCircle className="w-8 h-8 text-white" />
+          </div>
+          <CardTitle className="text-2xl font-bold">
+            Participant Sign In
+          </CardTitle>
+          <CardDescription className="text-purple-200">
+            Enter your registered email and roll number
+          </CardDescription>
+        </CardHeader>
+
+        <CardContent className="pt-6 pb-8">
+          <form onSubmit={handleSubmit} className="space-y-5">
+            <div className="space-y-2">
+              <Label htmlFor="email" className="text-gray-700 font-semibold">Email Address</Label>
+              <Input
+                id="email"
+                type="email"
+                placeholder="e.g., haider@example.com"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                required
+                disabled={isLoading}
+                className="border-gray-300 focus:border-purple-500 focus:ring-purple-500"
+              />
+            </div>
+
+            <div className="space-y-2">
+              <Label htmlFor="rollNumber" className="text-gray-700 font-semibold">Roll Number</Label>
+              <Input
+                id="rollNumber"
+                type="text"
+                placeholder="e.g., 22024156-037"
+                value={rollNumber}
+                onChange={(e) => setRollNumber(e.target.value)}
+                required
+                disabled={isLoading}
+                className="border-gray-300 focus:border-purple-500 focus:ring-purple-500"
+              />
+            </div>
+
+            <Button
+              type="submit"
+              disabled={isLoading}
+              className="w-full bg-purple-700 hover:bg-purple-800 text-white font-semibold h-11 mt-2"
+            >
+              {isLoading ? (
+                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+              ) : (
+                <ArrowRight className="mr-2 h-4 w-4" />
+              )}
+              {isLoading ? "Signing in..." : "Sign In & View Dashboard"}
+            </Button>
+
+            <div className="text-center pt-2">
+              <p className="text-sm text-gray-500">
+                Not registered yet?{" "}
+                <Button
+                  variant="link"
+                  className="p-0 h-auto font-semibold text-purple-700"
+                  onClick={() => navigate("/register")}
+                  type="button"
+                >
+                  Register here
+                </Button>
+              </p>
+            </div>
+          </form>
+        </CardContent>
+      </Card>
+    </div>
+  );
+}

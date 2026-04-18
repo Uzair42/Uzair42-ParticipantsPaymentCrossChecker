@@ -1,19 +1,18 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { toast } from "sonner";
 import { trpc } from "@/lib/trpc";
-import { Loader2, Download, AlertCircle, CheckCircle2, Clock, XCircle } from "lucide-react";
+import { Loader2, Download, AlertCircle, CheckCircle2, Clock, XCircle, LogOut } from "lucide-react";
 import { useAuth } from "@/_core/hooks/useAuth";
 import { useLocation } from "wouter";
 import { InvitationCard } from "@/components/InvitationCard";
 
 export default function ParticipantDashboard() {
-  const { user } = useAuth();
+  const { user, logout } = useAuth();
   const [, navigate] = useLocation();
   const [isDownloading, setIsDownloading] = useState(false);
-  const [showInvitation, setShowInvitation] = useState(false);
 
   const profileQuery = trpc.participant.getProfile.useQuery();
   const paymentStatusQuery = trpc.participant.getPaymentStatus.useQuery();
@@ -34,11 +33,13 @@ export default function ParticipantDashboard() {
   const paymentStatus = paymentStatusQuery.data;
   const invitationCard = invitationCardQuery.data;
 
-  // Auto-redirect to academic details registration if profile is missing
+  // Auto-redirect to registration if profile is missing
   if (!profile && profileQuery.isSuccess) {
     navigate("/register");
     return null;
   }
+
+  const displayName = profile?.name || user?.name || "Participant";
 
   const getStatusIcon = (status: string) => {
     switch (status) {
@@ -66,25 +67,24 @@ export default function ParticipantDashboard() {
     }
   };
 
-  async function handleDownloadCard(format: "pdf" | "image") {
-    setIsDownloading(true);
-    try {
-      // In a real app, this would trigger a download
-      toast.success(`Card will be downloaded as ${format.toUpperCase()}!`);
-    } catch (error) {
-      toast.error("Failed to download card");
-    } finally {
-      setIsDownloading(false);
-    }
-  }
+  const handleLogout = async () => {
+    await logout();
+    navigate("/");
+  };
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-slate-50 to-slate-100 px-4 py-12">
       <div className="max-w-4xl mx-auto">
         {/* Header */}
-        <div className="mb-8">
-          <h1 className="text-3xl font-bold text-gray-900 mb-2">Welcome, {user?.name}!</h1>
-          <p className="text-gray-600">Track your payment status and download your invitation card</p>
+        <div className="mb-8 flex items-center justify-between">
+          <div>
+            <h1 className="text-3xl font-bold text-gray-900 mb-2">Welcome, {displayName}!</h1>
+            <p className="text-gray-600">Track your payment status and download your invitation card</p>
+          </div>
+          <Button variant="outline" onClick={handleLogout} className="text-gray-600">
+            <LogOut className="w-4 h-4 mr-2" />
+            Sign Out
+          </Button>
         </div>
 
         {/* Profile Card */}
@@ -155,7 +155,7 @@ export default function ParticipantDashboard() {
                   <div>
                     <p className="text-sm font-semibold text-yellow-900 mb-1">Pending Verification</p>
                     <p className="text-sm text-yellow-800">
-                      Our admin team is reviewing your payment. You'll receive an email notification once verified.
+                      Our admin team is reviewing your payment. You'll be notified once verified.
                     </p>
                   </div>
                 </div>
@@ -220,7 +220,7 @@ export default function ParticipantDashboard() {
 
               <div className="mt-8 flex justify-center w-full">
                 <InvitationCard
-                  participantName={user?.name || "Participant"}
+                  participantName={displayName}
                   participantEmail={profile?.email || ""}
                   rollNumber={profile?.rollNumber || ""}
                   semester={profile?.semester || ""}

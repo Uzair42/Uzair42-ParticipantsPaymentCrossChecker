@@ -10,7 +10,7 @@ import { Input } from "@/components/ui/input";
 import { toast } from "sonner";
 import { useLocation } from "wouter";
 import { trpc } from "@/lib/trpc";
-import { Loader2, CheckCircle2 } from "lucide-react";
+import { Loader2, CheckCircle2, LogIn } from "lucide-react";
 
 const registrationSchema = z.object({
   name: z.string().min(1, "Name is required"),
@@ -26,7 +26,10 @@ type RegistrationFormData = z.infer<typeof registrationSchema>;
 export default function Register() {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [, navigate] = useLocation();
-  const registerMutation = trpc.participant.register.useMutation();
+  const utils = trpc.useUtils();
+
+  // Uses the PUBLIC participantRegister endpoint — no auth required!
+  const registerMutation = trpc.auth.participantRegister.useMutation();
 
   const form = useForm<RegistrationFormData>({
     resolver: zodResolver(registrationSchema),
@@ -46,12 +49,17 @@ export default function Register() {
       const result = await registerMutation.mutateAsync(data);
 
       if (result.success) {
+        // Session cookie is auto-set by the backend
+        await utils.auth.me.invalidate();
         toast.success("Registration successful!", {
           description: "You can now submit your payment.",
         });
         navigate("/submit-payment", { replace: true });
       } else {
-        toast.error(result.error || "Registration failed");
+        // Already registered — they got auto-logged in
+        await utils.auth.me.invalidate();
+        toast.info(result.error || "Already registered");
+        navigate("/dashboard", { replace: true });
       }
     } catch (error) {
       toast.error("Registration failed", {
@@ -79,7 +87,7 @@ export default function Register() {
           <CardHeader className="bg-gradient-to-r from-gray-900 to-gray-800 text-white rounded-t-lg">
             <CardTitle>Participant Details</CardTitle>
             <CardDescription className="text-gray-300">
-              Please provide your personal and academic information
+              No login needed — just fill in your details below
             </CardDescription>
           </CardHeader>
 
@@ -95,7 +103,7 @@ export default function Register() {
                       <FormLabel className="text-gray-700 font-semibold">Full Name</FormLabel>
                       <FormControl>
                         <Input
-                          placeholder="e.g., John Doe"
+                          placeholder="e.g., Husnain Haider"
                           {...field}
                           className="border-gray-300 focus:border-purple-500 focus:ring-purple-500"
                         />
@@ -115,7 +123,7 @@ export default function Register() {
                       <FormControl>
                         <Input
                           type="email"
-                          placeholder="e.g., john@example.com"
+                          placeholder="e.g., haider@example.com"
                           {...field}
                           className="border-gray-300 focus:border-purple-500 focus:ring-purple-500"
                         />
@@ -154,7 +162,7 @@ export default function Register() {
                       <FormLabel className="text-gray-700 font-semibold">Roll Number</FormLabel>
                       <FormControl>
                         <Input
-                          placeholder="e.g., 2024-001"
+                          placeholder="e.g., 22024156-037"
                           {...field}
                           className="border-gray-300 focus:border-purple-500 focus:ring-purple-500"
                         />
@@ -204,8 +212,8 @@ export default function Register() {
                           </SelectTrigger>
                         </FormControl>
                         <SelectContent>
-                          <SelectItem value="morning">Morning (9:00 AM - 1:00 PM)</SelectItem>
-                          <SelectItem value="evening">Evening (2:00 PM - 6:00 PM)</SelectItem>
+                          <SelectItem value="morning">Morning</SelectItem>
+                          <SelectItem value="evening">Evening</SelectItem>
                         </SelectContent>
                       </Select>
                       <FormMessage />
@@ -233,6 +241,22 @@ export default function Register() {
                 <div className="bg-blue-50 border border-blue-200 rounded-lg p-4 mt-6">
                   <p className="text-sm text-blue-900">
                     <strong>Next Step:</strong> After registration, you'll submit your payment screenshot for verification.
+                  </p>
+                </div>
+
+                {/* Already Registered Link */}
+                <div className="text-center pt-2">
+                  <p className="text-sm text-gray-500">
+                    Already registered?{" "}
+                    <Button
+                      variant="link"
+                      className="p-0 h-auto font-semibold text-purple-700"
+                      onClick={() => navigate("/participant-login")}
+                      type="button"
+                    >
+                      <LogIn className="w-3 h-3 mr-1" />
+                      Sign in to your dashboard
+                    </Button>
                   </p>
                 </div>
               </form>
