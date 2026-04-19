@@ -411,7 +411,7 @@ export async function getInvitationCardByQrToken(qrToken: string): Promise<Invit
 
 export async function updateInvitationCard(
   id: ObjectId,
-  updates: Partial<Omit<InvitationCard, "_id" | "createdAt" | "participantId" | "paymentSubmissionId">>
+  updates: Partial<Omit<InvitationCard, "_id" | "createdAt" | "participantId">>
 ): Promise<InvitationCard | null> {
   const db = await getDb();
   const result = await db.collection("invitationCards").findOneAndUpdate(

@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { TRPCError } from "@trpc/server";
-import { publicProcedure, router } from "../_core/trpc";
+import { adminProcedure, router } from "../_core/trpc";
 import {
   createInvitationCard,
   getAllAdmins,
@@ -101,6 +101,17 @@ async function assertNoDuplicateApprovalConflict(participantId: ObjectId) {
   return reviewState;
 }
 
+function parsePaymentId(paymentId: string): ObjectId {
+  try {
+    return new ObjectId(paymentId);
+  } catch {
+    throw new TRPCError({
+      code: "BAD_REQUEST",
+      message: "Invalid payment ID",
+    });
+  }
+}
+
 async function buildInvitationCardForPayment(paymentId: ObjectId) {
   const payment = await getPaymentSubmissionById(paymentId);
   const settings = await getActiveEventSettings();
@@ -160,7 +171,7 @@ async function buildInvitationCardForPayment(paymentId: ObjectId) {
 }
 
 export const adminRouter = router({
-  getEventSettings: publicProcedure.query(async () => {
+  getEventSettings: adminProcedure.query(async () => {
     try {
       return {
         success: true,
@@ -175,7 +186,7 @@ export const adminRouter = router({
     }
   }),
 
-  updateEventSettings: publicProcedure
+  updateEventSettings: adminProcedure
     .input(eventSettingsSchema)
     .mutation(async ({ input }) => {
       try {
@@ -204,7 +215,7 @@ export const adminRouter = router({
       }
     }),
 
-  listPayments: publicProcedure
+  listPayments: adminProcedure
     .input(
       z.object({
         limit: z.number().min(1).max(100).default(50),
@@ -273,7 +284,7 @@ export const adminRouter = router({
       }
     }),
 
-  getPaymentDetails: publicProcedure
+  getPaymentDetails: adminProcedure
     .input(z.object({ paymentId: z.string() }))
     .query(async ({ input }) => {
       try {
@@ -321,7 +332,7 @@ export const adminRouter = router({
       }
     }),
 
-  approvePayment: publicProcedure
+  approvePayment: adminProcedure
     .input(
       z.object({
         paymentId: z.string(),
@@ -391,7 +402,7 @@ export const adminRouter = router({
       }
     }),
 
-  refreshCard: publicProcedure
+  refreshCard: adminProcedure
     .input(
       z.object({
         paymentId: z.string(),
@@ -399,7 +410,7 @@ export const adminRouter = router({
     )
     .mutation(async ({ input }) => {
       try {
-        const paymentId = new ObjectId(input.paymentId);
+        const paymentId = parsePaymentId(input.paymentId);
         const { payment, cardPayload } = await buildInvitationCardForPayment(paymentId);
 
         if (payment.status !== "approved") {
@@ -417,7 +428,10 @@ export const adminRouter = router({
             ...cardPayload,
           });
         } else {
-          const updatedCard = await updateInvitationCard(card._id, cardPayload);
+          const updatedCard = await updateInvitationCard(card._id, {
+            ...cardPayload,
+            paymentSubmissionId: paymentId,
+          });
           if (!updatedCard) {
             throw new Error("Failed to update card");
           }
@@ -442,7 +456,7 @@ export const adminRouter = router({
       }
     }),
 
-  rejectPayment: publicProcedure
+  rejectPayment: adminProcedure
     .input(
       z.object({
         paymentId: z.string(),
@@ -504,7 +518,7 @@ export const adminRouter = router({
       }
     }),
 
-  listAdmins: publicProcedure.query(async () => {
+  listAdmins: adminProcedure.query(async () => {
     try {
       const admins = await getAllAdmins();
 
@@ -527,7 +541,7 @@ export const adminRouter = router({
     }
   }),
 
-  promoteToAdmin: publicProcedure
+  promoteToAdmin: adminProcedure
     .input(z.object({ userId: z.string() }))
     .mutation(async ({ input }) => {
       try {
@@ -554,7 +568,7 @@ export const adminRouter = router({
       }
     }),
 
-  getStats: publicProcedure.query(async () => {
+  getStats: adminProcedure.query(async () => {
     try {
       const pendingPayments = await getPaymentSubmissionsByStatus("pending");
       const approvedPayments = await getPaymentSubmissionsByStatus("approved");
