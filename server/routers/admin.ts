@@ -12,6 +12,7 @@ import {
   getPaymentSubmissionsByStatus,
   getUserById,
   promoteUserToAdmin,
+  updateInvitationCard,
   upsertActiveEventSettings,
   updatePaymentSubmission,
 } from "../mongodb";
@@ -31,6 +32,62 @@ const eventSettingsSchema = z.object({
   instructions: z.string().optional().default(""),
   contactInfo: z.string().optional().default(""),
 });
+
+async function buildInvitationCardForPayment(paymentId: ObjectId) {
+  const payment = await getPaymentSubmissionById(paymentId);
+  const settings = await getActiveEventSettings();
+
+  if (!payment) {
+    throw new TRPCError({
+      code: "NOT_FOUND",
+      message: "Payment not found",
+    });
+  }
+
+  if (!settings) {
+    throw new TRPCError({
+      code: "PRECONDITION_FAILED",
+      message: "Configure event details before generating cards",
+    });
+  }
+
+  const participant = await getParticipantById(payment.participantId);
+
+  if (!participant) {
+    throw new TRPCError({
+      code: "NOT_FOUND",
+      message: "Participant not found",
+    });
+  }
+
+  const qrToken = generateQRCodeData();
+  const qrPayload = createQRCodePayload(
+    payment.participantId.toString(),
+    qrToken,
+    settings.eventCode,
+    participant.name,
+    participant.rollNumber
+  );
+
+  return {
+    payment,
+    participant,
+    cardPayload: {
+      qrToken,
+      qrCodeData: qrPayload,
+      eventCode: settings.eventCode,
+      eventTitle: settings.eventTitle,
+      eventSubtitle: settings.eventSubtitle,
+      eventDate: settings.eventDate,
+      eventTime: settings.eventTime,
+      venue: settings.venue,
+      expiresAt: settings.expiresAt,
+      instructions: settings.instructions,
+      contactInfo: settings.contactInfo,
+      cardGeneratedAt: new Date(),
+    },
+  };
+}
 
 export const adminRouter = router({
   getEventSettings: publicProcedure.query(async () => {
@@ -182,22 +239,7 @@ export const adminRouter = router({
     .mutation(async ({ input }) => {
       try {
         const paymentId = new ObjectId(input.paymentId);
-        const payment = await getPaymentSubmissionById(paymentId);
-        const settings = await getActiveEventSettings();
-
-        if (!payment) {
-          throw new TRPCError({
-            code: "NOT_FOUND",
-            message: "Payment not found",
-          });
-        }
-
-        if (!settings) {
-          throw new TRPCError({
-            code: "PRECONDITION_FAILED",
-            message: "Configure event details before approving payments",
-          });
-        }
+        const { payment, participant, cardPayload } = await buildInvitationCardForPayment(paymentId);
 
         const updatedPayment = await updatePaymentSubmission(paymentId, {
           status: "approved",
@@ -211,31 +253,19 @@ export const adminRouter = router({
 
         let card = await getInvitationCardByParticipantId(payment.participantId);
         if (!card) {
-          const qrCodeData = generateQRCodeData();
-          const qrPayload = createQRCodePayload(
-            payment.participantId.toString(),
-            qrCodeData,
-            settings.eventCode
-          );
-
           card = await createInvitationCard({
             participantId: payment.participantId,
             paymentSubmissionId: paymentId,
-            qrCodeData: qrPayload,
-            eventCode: settings.eventCode,
-            eventTitle: settings.eventTitle,
-            eventSubtitle: settings.eventSubtitle,
-            eventDate: settings.eventDate,
-            eventTime: settings.eventTime,
-            venue: settings.venue,
-            expiresAt: settings.expiresAt,
-            instructions: settings.instructions,
-            contactInfo: settings.contactInfo,
-            cardGeneratedAt: new Date(),
+            ...cardPayload,
           });
+        } else {
+          const updatedCard = await updateInvitationCard(card._id!, cardPayload);
+          if (!updatedCard) {
+            throw new Error("Failed to refresh invitation card");
+          }
+          card = updatedCard;
         }
 
-        const participant = await getParticipantById(payment.participantId);
         const user = participant ? await getUserById(participant.userId) : null;
         const recipientEmail = user?.email ?? participant?.email;
         const recipientName = user?.name ?? participant?.name ?? "Participant";
@@ -261,6 +291,53 @@ export const adminRouter = router({
         throw new TRPCError({
           code: "INTERNAL_SERVER_ERROR",
           message: "Failed to approve payment",
+        });
+      }
+    }),
+
+  refreshCard: publicProcedure
+    .input(
+      z.object({
+        paymentId: z.string(),
+      })
+    )
+    .mutation(async ({ input }) => {
+      try {
+        const paymentId = new ObjectId(input.paymentId);
+        const { payment, cardPayload } = await buildInvitationCardForPayment(paymentId);
+
+        if (payment.status !== "approved") {
+          throw new TRPCError({
+            code: "PRECONDITION_FAILED",
+            message: "Only approved participants can receive an updated card",
+          });
+        }
+
+        let card = await getInvitationCardByParticipantId(payment.participantId);
+        if (!card || !card._id) {
+          card = await createInvitationCard({
+            participantId: payment.participantId,
+            paymentSubmissionId: paymentId,
+            ...cardPayload,
+          });
+        } else {
+          const updatedCard = await updateInvitationCard(card._id, cardPayload);
+          if (!updatedCard) {
+            throw new Error("Failed to update card");
+          }
+          card = updatedCard;
+        }
+
+        return {
+          success: true,
+          card,
+          message: "Invitation card updated from current event settings",
+        };
+      } catch (error) {
+        console.error("Refresh card error:", error);
+        throw new TRPCError({
+          code: "INTERNAL_SERVER_ERROR",
+          message: "Failed to refresh card",
         });
       }
     }),

@@ -6,7 +6,20 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { toast } from "sonner";
 import { trpc } from "@/lib/trpc";
-import { CalendarDays, CheckCircle2, Clock, Eye, Loader2, MapPin, Save, ShieldCheck, Sparkles, XCircle } from "lucide-react";
+import { clearAdminSession } from "@/lib/admin-session";
+import {
+  CalendarDays,
+  CheckCircle2,
+  Clock,
+  Eye,
+  Loader2,
+  LogOut,
+  MapPin,
+  Save,
+  ShieldCheck,
+  Sparkles,
+  XCircle,
+} from "lucide-react";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 
 type EventFormState = {
@@ -57,21 +70,29 @@ function formatDateTime(value?: string) {
 }
 
 export default function AdminDashboard() {
+  const utils = trpc.useUtils();
   const [selectedPaymentId, setSelectedPaymentId] = useState<string | null>(null);
   const [rejectionReason, setRejectionReason] = useState("");
   const [isProcessing, setIsProcessing] = useState(false);
   const [filterStatus, setFilterStatus] = useState<"pending" | "approved" | "rejected" | undefined>();
   const [eventForm, setEventForm] = useState<EventFormState>(EMPTY_FORM);
-
-  const paymentsQuery = trpc.admin.listPayments.useQuery({
-    limit: 50,
-    skip: 0,
-    status: filterStatus,
+  const paymentsQuery = trpc.admin.listPayments.useQuery(
+    {
+      limit: 50,
+      skip: 0,
+      status: filterStatus,
+    },
+    { enabled: true }
+  );
+  const statsQuery = trpc.admin.getStats.useQuery(undefined, {
+    enabled: true,
   });
-  const statsQuery = trpc.admin.getStats.useQuery();
-  const eventSettingsQuery = trpc.admin.getEventSettings.useQuery();
+  const eventSettingsQuery = trpc.admin.getEventSettings.useQuery(undefined, {
+    enabled: true,
+  });
   const updateEventSettingsMutation = trpc.admin.updateEventSettings.useMutation();
   const approveMutation = trpc.admin.approvePayment.useMutation();
+  const refreshCardMutation = trpc.admin.refreshCard.useMutation();
   const rejectMutation = trpc.admin.rejectPayment.useMutation();
 
   useEffect(() => {
@@ -94,6 +115,23 @@ export default function AdminDashboard() {
   const selectedPayment = paymentsQuery.data?.payments.find(
     (p) => p._id?.toString() === selectedPaymentId
   );
+
+  useEffect(() => {
+    setRejectionReason("");
+  }, [selectedPaymentId]);
+
+  async function handleAdminLogout() {
+    try {
+      clearAdminSession();
+      setSelectedPaymentId(null);
+      setRejectionReason("");
+      utils.admin.invalidate();
+      toast.success("Admin logged out.");
+      window.location.replace("/llooggiinn");
+    } catch (error: any) {
+      toast.error(error?.message || "Failed to logout");
+    }
+  }
 
   if (paymentsQuery.isLoading || statsQuery.isLoading || eventSettingsQuery.isLoading) {
     return (
@@ -185,6 +223,19 @@ export default function AdminDashboard() {
     }
   }
 
+  async function handleRefreshCard(paymentId: string) {
+    setIsProcessing(true);
+    try {
+      await refreshCardMutation.mutateAsync({ paymentId });
+      toast.success("Invitation card updated.");
+      await Promise.all([paymentsQuery.refetch(), statsQuery.refetch()]);
+    } catch (error: any) {
+      toast.error(error?.message || "Failed to update card");
+    } finally {
+      setIsProcessing(false);
+    }
+  }
+
   const getStatusIcon = (status: string) => {
     switch (status) {
       case "approved":
@@ -226,6 +277,16 @@ export default function AdminDashboard() {
               <p className="mt-4 max-w-2xl text-base leading-7 text-emerald-50/90">
                 Set the live event details first, then approve payments to mint branded QR invitation cards with downloadable image and PDF output.
               </p>
+              <div className="mt-6">
+                <Button
+                  variant="secondary"
+                  onClick={handleAdminLogout}
+                  className="border border-white/15 bg-white/10 text-white hover:bg-white/20"
+                >
+                  <LogOut className="mr-2 h-4 w-4" />
+                  Logout
+                </Button>
+              </div>
               <div className="mt-8 grid gap-4 sm:grid-cols-3">
                 <div className="rounded-2xl border border-white/15 bg-white/10 p-4 backdrop-blur">
                   <p className="text-[11px] uppercase tracking-[0.22em] text-amber-100">Approvals</p>
@@ -247,14 +308,14 @@ export default function AdminDashboard() {
             <CardHeader>
               <CardTitle className="flex items-center gap-2 text-slate-900">
                 <Sparkles className="h-5 w-5 text-amber-600" />
-                Live event snapshot
+                 AR45,HA34,HH37,MD49
               </CardTitle>
               <CardDescription>Every new approved card will use these details.</CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
               <div className="rounded-2xl border border-amber-200 bg-amber-50 p-4">
                 <p className="text-xs font-bold uppercase tracking-[0.22em] text-amber-700">Current route</p>
-                <p className="mt-2 font-mono text-sm text-slate-800">/aaddmmiin</p>
+                <p className="mt-2 font-mono text-sm text-slate-800">/admin</p>
               </div>
               <div className="grid gap-3">
                 <div className="rounded-2xl border border-slate-200 p-4">
@@ -435,85 +496,108 @@ export default function AdminDashboard() {
       </div>
 
       <Dialog open={!!selectedPaymentId} onOpenChange={(open) => !open && setSelectedPaymentId(null)}>
-        <DialogContent className="max-w-3xl">
-          <DialogHeader>
-            <DialogTitle>Payment review</DialogTitle>
-            <DialogDescription>Confirm the payment, then generate a QR invitation card using the active event settings.</DialogDescription>
-          </DialogHeader>
-
+        <DialogContent className="max-h-[92vh] overflow-hidden p-0 sm:max-w-5xl">
           {selectedPayment && (
-            <div className="space-y-6">
-              <div className="grid gap-4 sm:grid-cols-2">
-                <div>
-                  <p className="text-sm font-semibold text-slate-500">Name</p>
-                  <p className="font-semibold text-slate-900">{selectedPayment.user?.name}</p>
-                </div>
-                <div>
-                  <p className="text-sm font-semibold text-slate-500">Email</p>
-                  <p className="font-semibold text-slate-900">{selectedPayment.user?.email}</p>
-                </div>
-                <div>
-                  <p className="text-sm font-semibold text-slate-500">Roll number</p>
-                  <p className="font-semibold text-slate-900">{selectedPayment.participant?.rollNumber}</p>
-                </div>
-                <div>
-                  <p className="text-sm font-semibold text-slate-500">Phone / WhatsApp</p>
-                  <p className="font-semibold text-slate-900">{selectedPayment.participant?.phone || "N/A"}</p>
-                </div>
-                <div>
-                  <p className="text-sm font-semibold text-slate-500">Semester</p>
-                  <p className="font-semibold text-slate-900">{selectedPayment.participant?.semester}</p>
-                </div>
-                <div>
-                  <p className="text-sm font-semibold text-slate-500">Shift</p>
-                  <p className="font-semibold text-slate-900 capitalize">{selectedPayment.participant?.shift}</p>
-                </div>
-              </div>
+            <div className="max-h-[92vh] overflow-y-auto p-6 sm:p-8">
+              <DialogHeader>
+                <DialogTitle>Payment review</DialogTitle>
+                <DialogDescription>
+                  Confirm the payment, then generate a QR invitation card using the active event settings.
+                </DialogDescription>
+              </DialogHeader>
 
-              <div className="rounded-2xl border border-emerald-200 bg-emerald-50 p-4">
-                <p className="text-xs font-bold uppercase tracking-[0.22em] text-emerald-700">Card will use</p>
-                <p className="mt-2 text-lg font-bold text-slate-900">{currentSettings?.eventTitle || "No event configured"}</p>
-                <p className="mt-1 text-sm text-slate-600">{formatDateTime(currentSettings?.eventDate)} at {currentSettings?.venue || "Venue missing"}</p>
-                <p className="mt-1 text-sm text-slate-600">Expiry: {formatDateTime(currentSettings?.expiresAt)}</p>
-              </div>
-
-              <div className="border-t pt-4">
-                <p className="mb-3 font-semibold text-slate-900">Payment proof</p>
-                <div className="overflow-hidden rounded-xl border border-slate-200 bg-slate-50">
-                  <img src={selectedPayment.screenshotUrl} alt="Transaction screenshot" className="max-h-[560px] w-full object-contain" />
-                </div>
-              </div>
-
-              {selectedPayment.status === "pending" && (
-                <div className="space-y-3 border-t pt-4">
-                  <Button
-                    onClick={() => selectedPayment._id && handleApprove(selectedPayment._id.toString())}
-                    disabled={isProcessing || !eventReady}
-                    className="w-full bg-green-600 hover:bg-green-700 text-white"
-                  >
-                    {isProcessing ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <CheckCircle2 className="mr-2 h-4 w-4" />}
-                    Approve and generate card
-                  </Button>
-
+              <div className="mt-6 space-y-6">
+                <div className="grid gap-4 sm:grid-cols-2">
                   <div>
-                    <label className="mb-2 block text-sm font-semibold text-slate-700">Rejection reason</label>
-                    <Textarea
-                      placeholder="Explain why this payment is being rejected..."
-                      value={rejectionReason}
-                      onChange={(e) => setRejectionReason(e.target.value)}
-                      className="mb-2"
-                    />
-                    <Button
-                      onClick={() => selectedPayment._id && handleReject(selectedPayment._id.toString())}
-                      disabled={isProcessing}
-                      className="w-full bg-red-600 hover:bg-red-700 text-white"
-                    >
-                      {isProcessing ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <XCircle className="mr-2 h-4 w-4" />}
-                      Reject payment
-                    </Button>
+                    <p className="text-sm font-semibold text-slate-500">Name</p>
+                    <p className="font-semibold text-slate-900">{selectedPayment.user?.name}</p>
+                  </div>
+                  <div>
+                    <p className="text-sm font-semibold text-slate-500">Email</p>
+                    <p className="font-semibold text-slate-900">{selectedPayment.user?.email}</p>
+                  </div>
+                  <div>
+                    <p className="text-sm font-semibold text-slate-500">Roll number</p>
+                    <p className="font-semibold text-slate-900">{selectedPayment.participant?.rollNumber}</p>
+                  </div>
+                  <div>
+                    <p className="text-sm font-semibold text-slate-500">Phone / WhatsApp</p>
+                    <p className="font-semibold text-slate-900">{selectedPayment.participant?.phone || "N/A"}</p>
+                  </div>
+                  <div>
+                    <p className="text-sm font-semibold text-slate-500">Semester</p>
+                    <p className="font-semibold text-slate-900">{selectedPayment.participant?.semester}</p>
+                  </div>
+                  <div>
+                    <p className="text-sm font-semibold text-slate-500">Shift</p>
+                    <p className="font-semibold capitalize text-slate-900">{selectedPayment.participant?.shift}</p>
                   </div>
                 </div>
-              )}
+
+                <div className="rounded-2xl border border-emerald-200 bg-emerald-50 p-4">
+                  <p className="text-xs font-bold uppercase tracking-[0.22em] text-emerald-700">Card will use</p>
+                  <p className="mt-2 text-lg font-bold text-slate-900">{currentSettings?.eventTitle || "No event configured"}</p>
+                  <p className="mt-1 text-sm text-slate-600">{formatDateTime(currentSettings?.eventDate)} at {currentSettings?.venue || "Venue missing"}</p>
+                  <p className="mt-1 text-sm text-slate-600">Expiry: {formatDateTime(currentSettings?.expiresAt)}</p>
+                </div>
+
+                <div className="border-t pt-4">
+                  <p className="mb-3 font-semibold text-slate-900">Payment proof</p>
+                  <div className="overflow-hidden rounded-xl border border-slate-200 bg-slate-50">
+                    <img
+                      src={selectedPayment.screenshotUrl}
+                      alt="Transaction screenshot"
+                      className="max-h-[65vh] w-full object-contain"
+                    />
+                  </div>
+                </div>
+
+                {(selectedPayment.status === "pending" || selectedPayment.status === "approved") && (
+                  <div className="space-y-3 border-t pt-4">
+                    {selectedPayment.status === "pending" ? (
+                      <Button
+                        onClick={() => selectedPayment._id && handleApprove(selectedPayment._id.toString())}
+                        disabled={isProcessing || !eventReady}
+                        className="w-full bg-green-600 text-white hover:bg-green-700"
+                      >
+                        {isProcessing ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <CheckCircle2 className="mr-2 h-4 w-4" />}
+                        Approve and generate card
+                      </Button>
+                    ) : (
+                      <Button
+                        onClick={() => selectedPayment._id && handleRefreshCard(selectedPayment._id.toString())}
+                        disabled={isProcessing || !eventReady}
+                        className="w-full bg-[#173f31] text-white hover:bg-[#0f2b21]"
+                      >
+                        {isProcessing ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Save className="mr-2 h-4 w-4" />}
+                        Update card from current settings
+                      </Button>
+                    )}
+
+                    <div>
+                      <label className="mb-2 block text-sm font-semibold text-slate-700">Rejection reason</label>
+                      <Textarea
+                        placeholder={
+                          selectedPayment.status === "approved"
+                            ? "Explain why this approved participant is being rejected..."
+                            : "Explain why this payment is being rejected..."
+                        }
+                        value={rejectionReason}
+                        onChange={(e) => setRejectionReason(e.target.value)}
+                        className="mb-2"
+                      />
+                      <Button
+                        onClick={() => selectedPayment._id && handleReject(selectedPayment._id.toString())}
+                        disabled={isProcessing}
+                        className="w-full bg-red-600 text-white hover:bg-red-700"
+                      >
+                        {isProcessing ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <XCircle className="mr-2 h-4 w-4" />}
+                        {selectedPayment.status === "approved" ? "Reject participant and invalidate card" : "Reject payment"}
+                      </Button>
+                    </div>
+                  </div>
+                )}
+              </div>
             </div>
           )}
         </DialogContent>

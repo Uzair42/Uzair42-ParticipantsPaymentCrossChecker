@@ -1,5 +1,9 @@
 import { nanoid } from "nanoid";
 
+function getVerificationBaseUrl() {
+  return process.env.FRONTEND_URL || "http://localhost:3000";
+}
+
 /**
  * Generate a unique QR code identifier
  * @returns A unique string suitable for QR code encoding
@@ -16,17 +20,25 @@ export function generateQRCodeData(): string {
  */
 export function createQRCodePayload(
   participantId: string,
-  qrCodeData: string,
-  eventCode: string = "EVENT2024"
+  qrToken: string,
+  eventCode: string = "EVENT2024",
+  participantName?: string,
+  rollNumber?: string
 ): string {
-  const payload = {
-    participantId,
-    qrCodeData,
-    eventCode,
-    verifiedAt: new Date().toISOString(),
-  };
+  const verificationUrl = new URL("/verify-pass", getVerificationBaseUrl());
+  verificationUrl.searchParams.set("token", qrToken);
+  verificationUrl.searchParams.set("participantId", participantId);
+  verificationUrl.searchParams.set("eventCode", eventCode);
 
-  return JSON.stringify(payload);
+  if (participantName) {
+    verificationUrl.searchParams.set("name", participantName);
+  }
+
+  if (rollNumber) {
+    verificationUrl.searchParams.set("rollNumber", rollNumber);
+  }
+
+  return verificationUrl.toString();
 }
 
 /**
@@ -37,8 +49,27 @@ export function parseQRCodePayload(payload: string): {
   participantId: string;
   qrCodeData: string;
   eventCode: string;
+  participantName?: string;
+  rollNumber?: string;
   verifiedAt: string;
 } {
+  try {
+    const parsedUrl = new URL(payload);
+
+    if (parsedUrl.searchParams.has("token")) {
+      return {
+        participantId: parsedUrl.searchParams.get("participantId") || "",
+        qrCodeData: parsedUrl.searchParams.get("token") || "",
+        eventCode: parsedUrl.searchParams.get("eventCode") || "",
+        participantName: parsedUrl.searchParams.get("name") || undefined,
+        rollNumber: parsedUrl.searchParams.get("rollNumber") || undefined,
+        verifiedAt: "",
+      };
+    }
+  } catch {
+    // Fall through to JSON parsing for legacy QR payloads.
+  }
+
   try {
     return JSON.parse(payload);
   } catch (error) {

@@ -54,6 +54,7 @@ async function createIndexes(db: Db): Promise<void> {
     // InvitationCards collection indexes
     await db.collection("invitationCards").createIndex({ participantId: 1 }, { unique: true });
     await db.collection("invitationCards").createIndex({ qrCodeData: 1 }, { unique: true });
+    await db.collection("invitationCards").createIndex({ qrToken: 1 }, { unique: true, sparse: true });
     await db.collection("eventSettings").createIndex({ key: 1 }, { unique: true });
 
     console.log("[MongoDB] Indexes created successfully");
@@ -120,6 +121,7 @@ export interface InvitationCard {
   _id?: ObjectId;
   participantId: ObjectId;
   paymentSubmissionId: ObjectId;
+  qrToken?: string;
   qrCodeData: string;
   eventCode: string;
   eventTitle: string;
@@ -346,6 +348,35 @@ export async function createInvitationCard(card: Omit<InvitationCard, "_id" | "c
 export async function getInvitationCardByParticipantId(participantId: ObjectId): Promise<InvitationCard | null> {
   const db = await getDb();
   return db.collection("invitationCards").findOne({ participantId }) as Promise<InvitationCard | null>;
+}
+
+export async function getInvitationCardByQrCodeData(qrCodeData: string): Promise<InvitationCard | null> {
+  const db = await getDb();
+  return db.collection("invitationCards").findOne({ qrCodeData }) as Promise<InvitationCard | null>;
+}
+
+export async function getInvitationCardByQrToken(qrToken: string): Promise<InvitationCard | null> {
+  const db = await getDb();
+  return db.collection("invitationCards").findOne({ qrToken }) as Promise<InvitationCard | null>;
+}
+
+export async function updateInvitationCard(
+  id: ObjectId,
+  updates: Partial<Omit<InvitationCard, "_id" | "createdAt" | "participantId" | "paymentSubmissionId">>
+): Promise<InvitationCard | null> {
+  const db = await getDb();
+  const result = await db.collection("invitationCards").findOneAndUpdate(
+    { _id: id },
+    {
+      $set: {
+        ...updates,
+      },
+    },
+    { returnDocument: "after" }
+  );
+
+  const doc = result?.value || result;
+  return doc && doc._id ? (doc as InvitationCard) : null;
 }
 
 export async function getActiveEventSettings(): Promise<EventSettings | null> {

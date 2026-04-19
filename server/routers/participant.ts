@@ -3,12 +3,15 @@ import { publicProcedure, router } from "../_core/trpc";
 import {
   createPaymentSubmission,
   getInvitationCardByParticipantId,
+  getInvitationCardByQrCodeData,
+  getInvitationCardByQrToken,
   getParticipantById,
   getPaymentSubmissionByParticipantId,
   Participant,
 } from "../mongodb";
 import { uploadFile, validateFile } from "../cloudinary";
 import { ObjectId } from "mongodb";
+import { parseQRCodePayload } from "../qrcode";
 
 const PAYMENT_METHODS = z.enum(["JazzCash", "EasyPaisa", "Allied Bank", "Other"]);
 
@@ -156,6 +159,92 @@ export const participantRouter = router({
       } catch (error) {
         console.error("Get invitation card error:", error);
         throw new Error("Failed to get invitation card");
+      }
+    }),
+
+  verifyInvitationCard: publicProcedure
+    .input(
+      z.object({
+        token: z.string().optional(),
+        rawValue: z.string().optional(),
+      })
+    )
+    .query(async ({ input }) => {
+      try {
+        const rawValue = input.rawValue?.trim();
+        const token = input.token?.trim();
+
+        let card =
+          (token ? await getInvitationCardByQrToken(token) : null) ||
+          (rawValue ? await getInvitationCardByQrCodeData(rawValue) : null);
+
+        let parsedPayload:
+          | {
+              participantId: string;
+              qrCodeData: string;
+              eventCode: string;
+              participantName?: string;
+              rollNumber?: string;
+              verifiedAt: string;
+            }
+          | null = null;
+
+        if (!card && rawValue) {
+          try {
+            parsedPayload = parseQRCodePayload(rawValue);
+            if (parsedPayload.qrCodeData) {
+              card = await getInvitationCardByQrToken(parsedPayload.qrCodeData);
+            }
+          } catch {
+            parsedPayload = null;
+          }
+        }
+
+        if (!card) {
+          return {
+            success: true,
+            valid: false,
+            reason: "No approved invitation card matches this QR code.",
+          };
+        }
+
+        const participant = await getParticipantById(card.participantId);
+        const payment = await getPaymentSubmissionByParticipantId(card.participantId);
+        const now = new Date();
+        const expiresAt = new Date(card.expiresAt);
+        const isExpired = Number.isNaN(expiresAt.getTime()) ? false : expiresAt.getTime() < now.getTime();
+        const isApproved = payment?.status === "approved";
+
+        return {
+          success: true,
+          valid: Boolean(isApproved && !isExpired),
+          reason: !isApproved
+            ? "This QR code belongs to a participant who is no longer approved."
+            : isExpired
+              ? "This QR code exists but the card has expired."
+              : "Approved invitation card verified successfully.",
+          details: {
+            participantName: participant?.name || parsedPayload?.participantName || "Unknown",
+            rollNumber: participant?.rollNumber || parsedPayload?.rollNumber || "Unknown",
+            email: participant?.email || "",
+            semester: participant?.semester || "",
+            shift: participant?.shift || "",
+            eventCode: card.eventCode,
+            eventTitle: card.eventTitle,
+            eventSubtitle: card.eventSubtitle,
+            eventDate: card.eventDate,
+            eventTime: card.eventTime,
+            venue: card.venue,
+            expiresAt: card.expiresAt,
+            cardGeneratedAt: card.cardGeneratedAt,
+            status: payment?.status || "unknown",
+            qrToken: card.qrToken || token || parsedPayload?.qrCodeData || "",
+            rawValue: rawValue || card.qrCodeData,
+          },
+        };
+      } catch (error) {
+        console.error("Verify invitation card error:", error);
+        throw new Error("Failed to verify invitation card");
       }
     }),
 

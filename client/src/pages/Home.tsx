@@ -65,6 +65,13 @@ export default function Home() {
               >
                 {participantSession ? "Continue your dashboard" : "Open existing dashboard"}
               </Button>
+              <Button
+                onClick={() => navigate("/verify-pass")}
+                variant="outline"
+                className="h-14 rounded-2xl border-2 border-emerald-300 bg-emerald-50 px-8 text-base font-semibold text-emerald-900"
+              >
+                Verify QR pass
+              </Button>
             </div>
 
             <div className="mt-8 grid gap-4 sm:grid-cols-3">

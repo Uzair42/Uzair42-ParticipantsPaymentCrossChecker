@@ -1,5 +1,8 @@
 import { z } from "zod";
+import { COOKIE_NAME } from "@shared/const";
 import { publicProcedure, router } from "../_core/trpc";
+import { getSessionCookieOptions } from "../_core/cookies";
+import { sdk } from "../_core/sdk";
 import {
   createParticipant,
   getParticipantByEmailAndRollNumber,
@@ -11,11 +14,73 @@ import { nanoid } from "nanoid";
 
 const SEMESTERS = z.enum(["2", "4", "6", "8", "ADP"]);
 const SHIFTS = z.enum(["morning", "evening"]);
+const ADMIN_EMAIL = "murraycollege@gmail.com";
+const ADMIN_PASSWORD = "Party2026GMCIT_Honey";
+const ADMIN_OPEN_ID = "admin_murray_college";
+const ADMIN_NAME = "Murray College Admin";
 
 export const authRouter = router({
-  me: publicProcedure.query(() => null),
+  me: publicProcedure.query(({ ctx }) => {
+    if (!ctx.user) {
+      return null;
+    }
 
-  logout: publicProcedure.mutation(() => ({ success: true } as const)),
+    return {
+      _id: ctx.user._id?.toString(),
+      name: ctx.user.name,
+      email: ctx.user.email,
+      role: ctx.user.role,
+    };
+  }),
+
+  adminLogin: publicProcedure
+    .input(
+      z.object({
+        email: z.string().email("Valid email is required"),
+        password: z.string().min(1, "Password is required"),
+      })
+    )
+    .mutation(async ({ ctx, input }) => {
+      if (
+        input.email.trim().toLowerCase() !== ADMIN_EMAIL ||
+        input.password !== ADMIN_PASSWORD
+      ) {
+        throw new Error("Invalid admin email or password.");
+      }
+
+      const adminUser = await upsertUser({
+        openId: ADMIN_OPEN_ID,
+        name: ADMIN_NAME,
+        email: ADMIN_EMAIL,
+        loginMethod: "direct",
+        role: "admin",
+      });
+
+      const sessionToken = await sdk.createSessionToken(adminUser.openId, {
+        name: adminUser.name,
+      });
+
+      ctx.res.cookie(
+        COOKIE_NAME,
+        sessionToken,
+        getSessionCookieOptions(ctx.req)
+      );
+
+      return {
+        success: true,
+        user: {
+          _id: adminUser._id?.toString(),
+          name: adminUser.name,
+          email: adminUser.email,
+          role: adminUser.role,
+        },
+      };
+    }),
+
+  logout: publicProcedure.mutation(({ ctx }) => {
+    ctx.res.clearCookie(COOKIE_NAME, getSessionCookieOptions(ctx.req));
+    return { success: true } as const;
+  }),
 
   participantRegister: publicProcedure
     .input(
