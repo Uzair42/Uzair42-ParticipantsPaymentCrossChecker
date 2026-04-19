@@ -1,12 +1,10 @@
-import { useRef } from "react";
+import { useMemo, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
-import { CalendarDays, Clock3, Download, Image as ImageIcon, MapPin, ShieldCheck, Ticket } from "lucide-react";
-// @ts-ignore
-import html2canvas from "html2canvas";
+import { CalendarDays, Clock3, Download, Image as ImageIcon, Loader2, MapPin, ShieldCheck, Ticket } from "lucide-react";
 import { jsPDF } from "jspdf";
+import { toPng } from "html-to-image";
 import { QRCodeSVG } from "qrcode.react";
-
-const QRCode = QRCodeSVG;
+import { toast } from "sonner";
 
 interface InvitationCardProps {
   participantName: string;
@@ -49,6 +47,42 @@ function formatDateOnly(value: string) {
   }).format(date);
 }
 
+function sanitizeFileName(value: string) {
+  return value
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, 64);
+}
+
+async function ensureCardAssetsReady(node: HTMLElement) {
+  if ("fonts" in document) {
+    await document.fonts.ready;
+  }
+
+  const images = Array.from(node.querySelectorAll("img"));
+  await Promise.all(
+    images.map(image => {
+      if (image.complete) return Promise.resolve();
+
+      return new Promise<void>(resolve => {
+        image.addEventListener("load", () => resolve(), { once: true });
+        image.addEventListener("error", () => resolve(), { once: true });
+      });
+    })
+  );
+}
+
+async function downloadDataUrl(dataUrl: string, fileName: string) {
+  const link = document.createElement("a");
+  link.href = dataUrl;
+  link.download = fileName;
+  link.rel = "noopener";
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+}
+
 export function InvitationCard({
   participantName,
   participantEmail,
@@ -67,48 +101,79 @@ export function InvitationCard({
   contactInfo,
 }: InvitationCardProps) {
   const cardRef = useRef<HTMLDivElement>(null);
+  const [exporting, setExporting] = useState<"pdf" | "image" | null>(null);
+
+  const fileBaseName = useMemo(() => {
+    const namePart = sanitizeFileName(participantName || rollNumber || "participant");
+    const eventPart = sanitizeFileName(eventTitle || "event");
+    return `${eventPart}-${namePart || "ticket"}`;
+  }, [eventTitle, participantName, rollNumber]);
+
+  const buildCardImage = async () => {
+    if (!cardRef.current) {
+      throw new Error("Invitation card is not ready yet.");
+    }
+
+    await ensureCardAssetsReady(cardRef.current);
+
+    const pixelRatio = Math.min(Math.max(window.devicePixelRatio || 1, 2), 3);
+
+    return toPng(cardRef.current, {
+      cacheBust: true,
+      pixelRatio,
+      backgroundColor: "#efe9da",
+      skipFonts: false,
+    });
+  };
 
   const downloadPDF = async () => {
-    if (!cardRef.current) return;
+    try {
+      setExporting("pdf");
+      const imageDataUrl = await buildCardImage();
 
-    const canvas = await html2canvas(cardRef.current, {
-      scale: 2,
-      backgroundColor: "#efe9da",
-    });
+      const pdf = new jsPDF({
+        orientation: "landscape",
+        unit: "mm",
+        format: "a4",
+        compress: true,
+      });
 
-    const imgData = canvas.toDataURL("image/png");
-    const pdf = new jsPDF({
-      orientation: "landscape",
-      unit: "mm",
-      format: "a4",
-    });
+      const pageWidth = pdf.internal.pageSize.getWidth();
+      const pageHeight = pdf.internal.pageSize.getHeight();
+      const imageProps = pdf.getImageProperties(imageDataUrl);
+      const ratio = Math.min(pageWidth / imageProps.width, pageHeight / imageProps.height);
+      const renderWidth = imageProps.width * ratio;
+      const renderHeight = imageProps.height * ratio;
+      const offsetX = (pageWidth - renderWidth) / 2;
+      const offsetY = (pageHeight - renderHeight) / 2;
 
-    const pageWidth = 297;
-    const pageHeight = 210;
-    const imgWidth = pageWidth;
-    const imgHeight = (canvas.height * imgWidth) / canvas.width;
-    const offsetY = Math.max(0, (pageHeight - imgHeight) / 2);
-
-    pdf.addImage(imgData, "PNG", 0, offsetY, imgWidth, imgHeight);
-    pdf.save(`invitation-${rollNumber}.pdf`);
+      pdf.addImage(imageDataUrl, "PNG", offsetX, offsetY, renderWidth, renderHeight, undefined, "FAST");
+      pdf.save(`${fileBaseName}.pdf`);
+      toast.success("PDF downloaded successfully.");
+    } catch (error) {
+      console.error("[InvitationCard] PDF export failed", error);
+      toast.error("Unable to download PDF right now. Please try again.");
+    } finally {
+      setExporting(null);
+    }
   };
 
   const downloadImage = async () => {
-    if (!cardRef.current) return;
-
-    const canvas = await html2canvas(cardRef.current, {
-      scale: 2,
-      backgroundColor: "#efe9da",
-    });
-
-    const link = document.createElement("a");
-    link.href = canvas.toDataURL("image/png");
-    link.download = `invitation-${rollNumber}.png`;
-    link.click();
+    try {
+      setExporting("image");
+      const imageDataUrl = await buildCardImage();
+      await downloadDataUrl(imageDataUrl, `${fileBaseName}.png`);
+      toast.success("Image downloaded successfully.");
+    } catch (error) {
+      console.error("[InvitationCard] Image export failed", error);
+      toast.error("Unable to download image right now. Please try again.");
+    } finally {
+      setExporting(null);
+    }
   };
 
   return (
-    <div className="space-y-6 w-full">
+    <div className="w-full space-y-6">
       <div className="flex justify-center">
         <div
           ref={cardRef}
@@ -203,16 +268,21 @@ export function InvitationCard({
                     </div>
                     <ShieldCheck className="h-6 w-6 text-emerald-700" />
                   </div>
-                  <div className="mt-5 flex justify-center rounded-2xl border border-slate-200 bg-[#faf7ef] p-4">
-                    <QRCode
-                      value={qrCodeValue}
-                      size={160}
-                      level="H"
-                      includeMargin
-                      fgColor="#111827"
-                      bgColor="#faf7ef"
-                    />
+                  <div className="mt-5 flex justify-center rounded-2xl border border-slate-200 bg-[#faf7ef] p-5">
+                    <div className="rounded-[22px] border border-slate-200 bg-white p-4 shadow-sm">
+                      <QRCodeSVG
+                        value={qrCodeValue}
+                        size={220}
+                        level="H"
+                        includeMargin
+                        fgColor="#111827"
+                        bgColor="#ffffff"
+                      />
+                    </div>
                   </div>
+                  <p className="mt-3 text-center text-xs leading-5 text-slate-500">
+                    Keep the QR unobstructed and at full brightness when showing this pass.
+                  </p>
                 </div>
 
                 <div className="mt-6 space-y-4">
@@ -251,13 +321,14 @@ export function InvitationCard({
       <div className="flex flex-wrap justify-center gap-4">
         <Button
           onClick={downloadPDF}
-          className="bg-[#173f31] hover:bg-[#0f2b21] text-white px-6 py-2"
+          disabled={exporting !== null}
+          className="bg-[#173f31] px-6 py-2 text-white hover:bg-[#0f2b21]"
         >
-          <Download className="w-4 h-4 mr-2" />
+          {exporting === "pdf" ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Download className="mr-2 h-4 w-4" />}
           Download PDF
         </Button>
-        <Button onClick={downloadImage} variant="outline" className="px-6 py-2">
-          <ImageIcon className="w-4 h-4 mr-2" />
+        <Button onClick={downloadImage} disabled={exporting !== null} variant="outline" className="px-6 py-2">
+          {exporting === "image" ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <ImageIcon className="mr-2 h-4 w-4" />}
           Download Image
         </Button>
       </div>

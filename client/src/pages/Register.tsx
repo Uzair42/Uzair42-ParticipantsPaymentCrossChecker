@@ -11,7 +11,8 @@ import { toast } from "sonner";
 import { useLocation } from "wouter";
 import { trpc } from "@/lib/trpc";
 import { saveParticipantSession } from "@/lib/participant-session";
-import { CheckCircle2, Loader2 } from "lucide-react";
+import {  CheckCircle2, Loader2 } from "lucide-react";
+import BuildingIcon from "@/components/ui/BuildingIcon";
 
 const registrationSchema = z.object({
   name: z.string().min(1, "Name is required"),
@@ -80,18 +81,18 @@ export default function Register() {
   }
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-slate-50 to-slate-100 flex items-center justify-center px-4 py-12">
+    <div className="min-h-screen bg-gradient-to-r from-[#492828] to-[#5C6F2B] bg-gradient-to-br from-slate-50 to-slate-100 flex items-center justify-center px-4 py-12">
       <div className="w-full max-w-md">
         <div className="text-center mb-8">
-          <div className="inline-flex items-center justify-center w-12 h-12 bg-gradient-to-br from-purple-600 to-purple-700 rounded-lg mb-4">
-            <CheckCircle2 className="w-6 h-6 text-white" />
+          <div className=" w-30 h-30 inline-flex items-center justify-center w-12 h-12 bg-gradient-to-br from-green-400 to-blue-700 rounded-2xl mb-4">
+            <BuildingIcon className=" animate-pulse w-26 h-26 text-white" />
           </div>
           <h1 className="text-3xl font-bold text-gray-900 mb-2">Event Registration</h1>
           <p className="text-gray-600">Complete your profile to participate in the event</p>
         </div>
 
-        <Card className="border-0 shadow-lg">
-          <CardHeader className="bg-gradient-to-r from-gray-900 to-gray-800 text-white rounded-t-lg">
+        <Card className="border-0 shadow-lg shadow-slate-300">
+          <CardHeader className="bg-gradient-to-r from-[#492828] to-[#5C6F2B] h-12  text-white rounded-t-lg">
             <CardTitle>Participant Details</CardTitle>
             <CardDescription className="text-gray-300">
               No login required, just fill in your details below
@@ -225,7 +226,7 @@ export default function Register() {
                 <Button
                   type="submit"
                   disabled={isSubmitting}
-                  className="w-full bg-gradient-to-r from-purple-600 to-purple-700 hover:from-purple-700 hover:to-purple-800 text-white font-semibold py-2 rounded-lg transition-all duration-200"
+                  className="w-full bg-gradient-to-r from-[#492828] to-[#5C6F2B] hover:from-[#5C6F2B] hover:to-[#5C6F2B] text-white font-semibold py-2 rounded-lg transition-all duration-200"
                 >
                   {isSubmitting ? (
                     <>

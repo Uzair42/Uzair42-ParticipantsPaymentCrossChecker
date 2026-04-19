@@ -102,13 +102,13 @@ export default function ParticipantDashboard() {
           </div>
           <Button variant="outline" onClick={handleLeave} className="text-gray-600">
             <LogOut className="w-4 h-4 mr-2" />
-            Clear Access
+            Logout 
           </Button>
         </div>
 
         {profile && (
           <Card className="border-0 shadow-lg mb-6">
-            <CardHeader className="bg-gradient-to-r from-purple-600 to-purple-700 text-white rounded-t-lg">
+            <CardHeader className="bg-gradient-to-r from-[#492828] to-[#5C6F2B] text-white rounded-t-lg">
               <CardTitle>Your Profile</CardTitle>
             </CardHeader>
             <CardContent className="pt-6">

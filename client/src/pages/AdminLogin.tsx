@@ -10,7 +10,7 @@ import { isValidAdminCredentials, saveAdminSession } from "@/lib/admin-session";
 export default function AdminLogin() {
   const [, navigate] = useLocation();
   const [loginForm, setLoginForm] = useState({
-    email: "murraycollege@gmail.com",
+    email: "it.murray.college@gmail.com",
     password: "",
   });
 
