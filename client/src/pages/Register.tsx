@@ -89,14 +89,14 @@ export default function Register() {
           <div className=" w-30 h-30 inline-flex items-center justify-center w-12 h-12 bg-gradient-to-br from-green-400 to-blue-700 rounded-2xl mb-4">
             <BuildingIcon className=" animate-pulse w-26 h-26 text-white" />
           </div>
-          <h1 className="text-3xl font-bold text-gray-900 mb-2">Event Registration</h1>
+          <h1 className="text-3xl font-bold text-gray-900 mb-2">Participants Registration</h1>
           <p className="text-gray-600">Complete your profile to participate in the event</p>
         </div>
 
-        <Card className="border-0 shadow-lg shadow-slate-300">
-          <CardHeader className="bg-gradient-to-r from-[#492828] to-[#5C6F2B] h-12  text-white rounded-t-lg">
-            <CardTitle>Participant Details</CardTitle>
-            <CardDescription className="text-gray-300">
+        <Card className="py-0 border-0 shadow-lg shadow-slate-300">
+          <CardHeader className=" bg-gradient-to-r from-[#492828] to-[#5C6F2B]   text-white rounded-t-lg">
+            <CardTitle className="py-2  text-center">Participant Details</CardTitle>
+            <CardDescription className="text-center text-gray-300 py-2">
               No login required, just fill in your details below
             </CardDescription>
           </CardHeader>
@@ -228,7 +228,7 @@ export default function Register() {
                 <Button
                   type="submit"
                   disabled={isSubmitting}
-                  className="w-full bg-gradient-to-r from-[#492828] to-[#5C6F2B] hover:from-[#5C6F2B] hover:to-[#5C6F2B] text-white font-semibold py-2 rounded-lg transition-all duration-200"
+                  className=" w-full bg-gradient-to-r from-[#492828] to-[#5C6F2B] hover:from-[#5C6F2B] hover:to-[#5C6F2B] text-white font-semibold my-6 rounded-lg transition-all duration-200"
                 >
                   {isSubmitting ? (
                     <>

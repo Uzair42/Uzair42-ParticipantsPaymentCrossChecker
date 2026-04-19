@@ -49,7 +49,7 @@ export default function ParticipantLogin() {
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-slate-50 to-slate-100 flex items-center justify-center p-4">
-      <Card className="w-full max-w-md shadow-2xl border-0 overflow-hidden">
+      <Card className="py-0 w-full max-w-md shadow-2xl border-0 overflow-hidden">
         <CardHeader className="bg-gradient-to-r from-[#492828] to-[#656D3F] text-white pt-8 pb-6 text-center">
           <div className="inline-flex items-center justify-center w-14 h-14 bg-white/20 rounded-full mx-auto mb-4">
             <UserCircle className="w-8 h-8 text-white" />
@@ -99,7 +99,7 @@ export default function ParticipantLogin() {
               {isLoading ? "Opening..." : "Open Dashboard"}
             </Button>
 
-            <div className="text-center pt-2">
+            <div className=" text-center pt-2">
               <p className="text-sm text-gray-500">
                 Not registered yet?{" "}
                 <Button

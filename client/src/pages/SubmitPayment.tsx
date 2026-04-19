@@ -176,8 +176,8 @@ export default function SubmitPayment() {
         </Card>
 
         {/* Payment Form Card */}
-        <Card className="border-0 shadow-lg">
-          <CardHeader className="bg-gradient-to-r from-gray-900 to-gray-800 text-white rounded-t-lg">
+        <Card className="py-0 border-0 shadow-lg">
+          <CardHeader className="py-2 bg-gradient-to-r from-gray-900 to-gray-800 text-white rounded-t-lg">
             <CardTitle>Payment Details</CardTitle>
             <CardDescription className="text-gray-300">
               Provide your payment information for verification
@@ -366,7 +366,7 @@ export default function SubmitPayment() {
                 </Button>
 
                 {/* Info Box */}
-                <div className="bg-green-50 border border-green-200 rounded-lg p-4">
+                <div className="my-3 bg-green-50 border border-green-200 rounded-lg p-4">
                   <p className="text-sm text-green-900">
                     <strong>What happens next:</strong> Our admin team will verify your payment against the bank records and notify you via email once approved.
                   </p>

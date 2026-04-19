@@ -107,11 +107,11 @@ export default function ParticipantDashboard() {
         </div>
 
         {profile && (
-          <Card className="border-0 shadow-lg mb-6">
-            <CardHeader className="bg-gradient-to-r from-[#492828] to-[#5C6F2B] text-white rounded-t-lg">
-              <CardTitle>Your Profile</CardTitle>
+          <Card className="border-5 my-5 py-0 shadow-lg mb-6 border-l-4 ">
+            <CardHeader className="my-0 py-2 bg-gradient-to-r from-[#492828] to-[#5C6F2B] text-white rounded-t-lg">
+              <CardTitle className="">Your Profile</CardTitle>
             </CardHeader>
-            <CardContent className="pt-6">
+            <CardContent className="pt-6 py-2">
               <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
                 <div>
                   <p className="text-sm text-gray-600 font-semibold mb-1">Roll Number</p>
@@ -131,8 +131,8 @@ export default function ParticipantDashboard() {
         )}
 
         {paymentStatus ? (
-          <Card className="border-0 shadow-lg mb-6">
-            <CardHeader className="bg-gradient-to-r from-gray-900 to-gray-800 text-white rounded-t-lg">
+          <Card className=" py-0 border-0 shadow-lg mb-6">
+            <CardHeader className="py-2 bg-gradient-to-r from-gray-900 to-gray-800 text-white rounded-t-lg">
               <div className="flex items-center justify-between">
                 <div>
                   <CardTitle>Payment Status</CardTitle>
@@ -146,7 +146,7 @@ export default function ParticipantDashboard() {
                 </div>
               </div>
             </CardHeader>
-            <CardContent className="pt-6">
+            <CardContent className=" pt-6">
               <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-6">
                 <div>
                   <p className="text-sm text-gray-600 font-semibold mb-1">Payment Method</p>
@@ -202,7 +202,7 @@ export default function ParticipantDashboard() {
                       onClick={() => navigate("/submit-payment")}
                       className="bg-red-600 hover:bg-red-700 text-white text-sm"
                     >
-                      Resubmit Payment
+                      Resubmit Payment Details
                     </Button>
                   </div>
                 </div>
@@ -210,7 +210,7 @@ export default function ParticipantDashboard() {
             </CardContent>
           </Card>
         ) : (
-          <Card className="border-0 shadow-lg mb-6 border-l-4 border-l-yellow-500">
+          <Card className=" border-0 shadow-lg mb-6 border-l-4 border-l-yellow-500">
             <CardContent className="pt-6">
               <div className="flex gap-3">
                 <AlertCircle className="h-5 w-5 text-yellow-600 flex-shrink-0 mt-0.5" />
@@ -223,7 +223,7 @@ export default function ParticipantDashboard() {
                     onClick={() => navigate("/submit-payment")}
                     className="bg-purple-600 hover:bg-purple-700 text-white"
                   >
-                    Submit Payment Now
+                    Submit Payment Details 
                   </Button>
                 </div>
               </div>
@@ -232,11 +232,11 @@ export default function ParticipantDashboard() {
         )}
 
         {paymentStatus?.status === "approved" && invitationCard && (
-          <Card className="border-0 shadow-lg border-l-4 border-l-green-500">
-            <CardHeader className="bg-gradient-to-r from-green-600 to-green-700 text-white rounded-t-lg">
+          <Card className="py-0 border-0 shadow-lg border-l-4 border-l-green-500">
+            <CardHeader className=" py-2 bg-gradient-to-r from-green-600 to-green-700 text-white rounded-t-lg">
               <CardTitle>Your Invitation Card</CardTitle>
               <CardDescription className="text-green-100">
-                Your payment has been verified. Download your invitation card.
+                Your payment details have been verified. Download your invitation card.
               </CardDescription>
             </CardHeader>
             <CardContent className="pt-6">
@@ -246,7 +246,7 @@ export default function ParticipantDashboard() {
                 </p>
               </div>
 
-              <div className="mt-8 flex justify-center w-full">
+              <div className=" mt-8 flex justify-center w-full">
                 <InvitationCard
                   participantName={displayName}
                   participantEmail={profile?.email || ""}
