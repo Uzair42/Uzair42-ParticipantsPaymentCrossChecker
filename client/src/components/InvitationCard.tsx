@@ -255,7 +255,9 @@ export function InvitationCard({
                     </div>
                   </div>
                 </div>
+                
               </div>
+              
             </section>
 
             <aside className="flex flex-col justify-between bg-[#fcfaf4] p-8 text-slate-900 sm:p-10">
@@ -275,8 +277,8 @@ export function InvitationCard({
                         size={220}
                         level="H"
                         includeMargin
-                        fgColor="#111827"
-                        bgColor="#ffffff"
+                        fgColor="#179406"
+                        bgColor="#efeee2d7"
                       />
                     </div>
                   </div>

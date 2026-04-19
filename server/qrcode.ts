@@ -1,7 +1,7 @@
 import { nanoid } from "nanoid";
 
 function getVerificationBaseUrl() {
-  return process.env.FRONTEND_URL || "http://localhost:3000";
+  return process.env.VERIFICATION_BASE_URL || "https://eventpaymentverification-production.up.railway.app/";
 }
 
 /**
@@ -21,7 +21,7 @@ export function generateQRCodeData(): string {
 export function createQRCodePayload(
   participantId: string,
   qrToken: string,
-  eventCode: string = "EVENT2024",
+  eventCode: string = "EVENT2026",
   participantName?: string,
   rollNumber?: string
 ): string {

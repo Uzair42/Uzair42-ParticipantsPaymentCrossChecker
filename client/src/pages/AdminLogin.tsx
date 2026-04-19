@@ -57,7 +57,7 @@ export default function AdminLogin() {
               </div>
               <div className="rounded-2xl border border-white/15 bg-white/10 p-4">
                 <p className="text-[11px] uppercase tracking-[0.22em] text-amber-100">Access</p>
-                <p className="mt-2 break-all text-sm font-bold text-white">Cookie-protected</p>
+                <p className="mt-2 break-all text-sm font-bold text-white">High Security</p>
               </div>
             </div>
           </CardContent>

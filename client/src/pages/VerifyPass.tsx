@@ -281,7 +281,7 @@ export default function VerifyPass() {
                   </div>
                 </div>
 
-                <div className="rounded-2xl border border-slate-200 bg-slate-50 p-4">
+                {/* <div className="rounded-2xl border border-slate-200 bg-slate-50 p-4">
                   <p className="text-xs font-bold uppercase tracking-[0.22em] text-slate-500">Image scan</p>
                   <p className="mt-1 text-sm text-slate-600">Upload a screenshot or photo of the QR code.</p>
                   <label className="mt-4 inline-flex cursor-pointer items-center rounded-md bg-[#173f31] px-4 py-2 text-sm font-medium text-white hover:bg-[#0f2b21]">
@@ -298,7 +298,8 @@ export default function VerifyPass() {
                       }}
                     />
                   </label>
-                </div>
+                </div> */}
+                
               </div>
 
               <div className="space-y-3 rounded-2xl border border-slate-200 bg-slate-50 p-4">
