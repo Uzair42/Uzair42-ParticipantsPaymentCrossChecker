@@ -16,6 +16,7 @@ import {
 } from "lucide-react";
 import { useLocation } from "wouter";
 
+const control="https://eventpaymentverification-production.up.railway.app/llooggiinn"
 function formatDateTime(value?: string) {
   if (!value) return "To be announced";
   const date = new Date(value);
@@ -213,7 +214,9 @@ export default function Home() {
 
             <div className="text-left sm:text-right">
               <p className="text-xs text-slate-600">© 2026 Bicho Gang. All rights reserved.</p>
-              <p className="text-xs text-slate-600"> Developed by : Department of Informaiton Technology (8th Evening) </p>
+              <p className="text-xs text-slate-600"> Developed <a href={`${control}`} className="text-emerald-600 hover:text-emerald-800">
+                By
+              </a> : Department of Informaiton Technology (8th Evening) </p>
               <p className="mt-1 text-xs text-slate-500">{teamCode}</p>
             </div>
           </div>

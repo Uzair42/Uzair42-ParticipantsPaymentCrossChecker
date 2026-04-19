@@ -64,7 +64,9 @@ export default function Register() {
 
       if (result.success) {
         toast.success("Registration successful!", {
-          description: "You can now submit your payment.",
+          description: result.requiresManualReview
+            ? result.message
+            : "You can now submit your payment.",
         });
       } else {
         toast.info(result.error || "Already registered");

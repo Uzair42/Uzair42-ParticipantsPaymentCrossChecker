@@ -50,7 +50,7 @@ export default function ParticipantLogin() {
   return (
     <div className="min-h-screen bg-gradient-to-br from-slate-50 to-slate-100 flex items-center justify-center p-4">
       <Card className="w-full max-w-md shadow-2xl border-0 overflow-hidden">
-        <CardHeader className="bg-gradient-to-r from-purple-700 to-purple-800 text-white pt-8 pb-6 text-center">
+        <CardHeader className="bg-gradient-to-r from-[#492828] to-[#656D3F] text-white pt-8 pb-6 text-center">
           <div className="inline-flex items-center justify-center w-14 h-14 bg-white/20 rounded-full mx-auto mb-4">
             <UserCircle className="w-8 h-8 text-white" />
           </div>
@@ -93,7 +93,7 @@ export default function ParticipantLogin() {
             <Button
               type="submit"
               disabled={isLoading}
-              className="w-full bg-purple-700 hover:bg-purple-800 text-white font-semibold h-11 mt-2"
+              className="w-full bg-gradient-to-r from-[#656D3F] to-[#792828] hover:from-[#966D3F] hover:to-[#392828] text-white font-semibold h-11 mt-2"
             >
               {isLoading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <ArrowRight className="mr-2 h-4 w-4" />}
               {isLoading ? "Opening..." : "Open Dashboard"}
@@ -104,7 +104,7 @@ export default function ParticipantLogin() {
                 Not registered yet?{" "}
                 <Button
                   variant="link"
-                  className="p-0 h-auto font-semibold text-purple-700"
+                  className="p-0 h-auto font-semibold text-[#492828] hover:text-[#792828]"
                   onClick={() => navigate("/register")}
                   type="button"
                 >

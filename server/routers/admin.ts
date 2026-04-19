@@ -8,6 +8,8 @@ import {
   getActiveEventSettings,
   getInvitationCardByParticipantId,
   getParticipantById,
+  getParticipantsByRollNumber,
+  getLatestPaymentSubmissionsByParticipantIds,
   getPaymentSubmissionById,
   getPaymentSubmissionsByStatus,
   getUserById,
@@ -32,6 +34,72 @@ const eventSettingsSchema = z.object({
   instructions: z.string().optional().default(""),
   contactInfo: z.string().optional().default(""),
 });
+
+async function getRollNumberReviewState(participantId: ObjectId) {
+  const participant = await getParticipantById(participantId);
+
+  if (!participant) {
+    throw new TRPCError({
+      code: "NOT_FOUND",
+      message: "Participant not found",
+    });
+  }
+
+  const matchingParticipants = await getParticipantsByRollNumber(participant.rollNumber);
+  const latestPaymentsByParticipantId = await getLatestPaymentSubmissionsByParticipantIds(
+    matchingParticipants.flatMap((entry) => (entry._id ? [entry._id] : []))
+  );
+
+  const conflicts = await Promise.all(
+    matchingParticipants
+      .filter((entry) => entry._id && entry._id.toString() !== participantId.toString())
+      .map(async (entry) => {
+        const latestPayment = entry._id
+          ? latestPaymentsByParticipantId.get(entry._id.toString()) ?? null
+          : null;
+
+        if (!latestPayment || latestPayment.status === "rejected") {
+          return null;
+        }
+
+        const user = await getUserById(entry.userId);
+
+        return {
+          participantId: entry._id!.toString(),
+          name: entry.name,
+          email: user?.email ?? entry.email,
+          phone: entry.phone,
+          semester: entry.semester,
+          shift: entry.shift,
+          paymentId: latestPayment._id?.toString() ?? null,
+          paymentStatus: latestPayment.status,
+          submittedAt: latestPayment.createdAt,
+        };
+      })
+  );
+
+  const activeConflicts = conflicts.filter((entry): entry is NonNullable<typeof entry> => Boolean(entry));
+
+  return {
+    participant,
+    hasActiveConflict: activeConflicts.length > 0,
+    activeConflicts,
+  };
+}
+
+async function assertNoDuplicateApprovalConflict(participantId: ObjectId) {
+  const reviewState = await getRollNumberReviewState(participantId);
+
+  if (reviewState.hasActiveConflict) {
+    throw new TRPCError({
+      code: "PRECONDITION_FAILED",
+      message:
+        "Duplicate roll number detected. Review the conflicting participant records and reject the fake submission before approving or refreshing a card.",
+    });
+  }
+
+  return reviewState;
+}
 
 async function buildInvitationCardForPayment(paymentId: ObjectId) {
   const payment = await getPaymentSubmissionById(paymentId);
@@ -59,6 +127,8 @@ async function buildInvitationCardForPayment(paymentId: ObjectId) {
       message: "Participant not found",
     });
   }
+
+  await assertNoDuplicateApprovalConflict(payment.participantId);
 
   const qrToken = generateQRCodeData();
   const qrPayload = createQRCodePayload(
@@ -157,6 +227,10 @@ export const adminRouter = router({
           payments.map(async (payment) => {
             const participant = await getParticipantById(payment.participantId);
             const user = participant ? await getUserById(participant.userId) : null;
+            const reviewState =
+              participant && participant._id
+                ? await getRollNumberReviewState(participant._id)
+                : { hasActiveConflict: false, activeConflicts: [] };
 
             return {
               ...payment,
@@ -175,6 +249,11 @@ export const adminRouter = router({
                 name: user?.name ?? participant?.name,
                 email: user?.email ?? participant?.email,
                 phone: user?.phone ?? participant?.phone,
+              },
+              duplicateReview: {
+                hasConflict: reviewState.hasActiveConflict,
+                conflictCount: reviewState.activeConflicts.length,
+                conflicts: reviewState.activeConflicts,
               },
             };
           })
@@ -209,6 +288,10 @@ export const adminRouter = router({
 
         const participant = await getParticipantById(payment.participantId);
         const user = participant ? await getUserById(participant.userId) : null;
+        const reviewState =
+          participant && participant._id
+            ? await getRollNumberReviewState(participant._id)
+            : { hasActiveConflict: false, activeConflicts: [] };
 
         return {
           success: true,
@@ -219,9 +302,18 @@ export const adminRouter = router({
           },
           participant,
           user,
+          duplicateReview: {
+            hasConflict: reviewState.hasActiveConflict,
+            conflictCount: reviewState.activeConflicts.length,
+            conflicts: reviewState.activeConflicts,
+          },
         };
       } catch (error) {
         console.error("Get payment details error:", error);
+        if (error instanceof TRPCError) {
+          throw error;
+        }
+
         throw new TRPCError({
           code: "INTERNAL_SERVER_ERROR",
           message: "Failed to get payment details",
@@ -288,6 +380,10 @@ export const adminRouter = router({
         };
       } catch (error) {
         console.error("Approve payment error:", error);
+        if (error instanceof TRPCError) {
+          throw error;
+        }
+
         throw new TRPCError({
           code: "INTERNAL_SERVER_ERROR",
           message: "Failed to approve payment",
@@ -335,6 +431,10 @@ export const adminRouter = router({
         };
       } catch (error) {
         console.error("Refresh card error:", error);
+        if (error instanceof TRPCError) {
+          throw error;
+        }
+
         throw new TRPCError({
           code: "INTERNAL_SERVER_ERROR",
           message: "Failed to refresh card",

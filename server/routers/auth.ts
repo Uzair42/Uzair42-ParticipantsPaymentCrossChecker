@@ -6,6 +6,7 @@ import { sdk } from "../_core/sdk";
 import {
   createParticipant,
   getParticipantByEmailAndRollNumber,
+  getParticipantsByRollNumber,
   getParticipantByUserId,
   getUserByEmail,
   upsertUser,
@@ -94,6 +95,7 @@ export const authRouter = router({
       })
     )
     .mutation(async ({ input }) => {
+      const trimmedRollNumber = input.rollNumber.trim();
       const existingUser = await getUserByEmail(input.email);
       if (existingUser?.role === "admin") {
         throw new Error("This email is already in use for an admin account.");
@@ -124,12 +126,22 @@ export const authRouter = router({
         name: input.name,
         email: input.email,
         phone: input.phone,
-        rollNumber: input.rollNumber,
+        rollNumber: trimmedRollNumber,
         semester: input.semester,
         shift: input.shift,
       });
 
-      return { success: true, participant };
+      const matchingParticipants = await getParticipantsByRollNumber(trimmedRollNumber);
+      const requiresManualReview = matchingParticipants.length > 1;
+
+      return {
+        success: true,
+        participant,
+        requiresManualReview,
+        message: requiresManualReview
+          ? "This roll number already exists in another registration. Your payment can still be submitted, but card approval will wait for admin review."
+          : "Registration completed successfully.",
+      };
     }),
 
   participantLogin: publicProcedure
@@ -142,7 +154,7 @@ export const authRouter = router({
     .mutation(async ({ input }) => {
       const participant = await getParticipantByEmailAndRollNumber(
         input.email,
-        input.rollNumber
+        input.rollNumber.trim()
       );
 
       if (!participant) {

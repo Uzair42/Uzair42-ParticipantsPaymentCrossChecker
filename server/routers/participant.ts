@@ -6,6 +6,8 @@ import {
   getInvitationCardByQrCodeData,
   getInvitationCardByQrToken,
   getParticipantById,
+  getParticipantsByRollNumber,
+  getLatestPaymentSubmissionsByParticipantIds,
   getPaymentSubmissionByParticipantId,
   Participant,
 } from "../mongodb";
@@ -30,6 +32,31 @@ async function requireParticipant(participantId: string): Promise<Participant> {
   }
 
   return participant;
+}
+
+async function getDuplicateRollNumberReview(participant: Participant) {
+  if (!participant._id) {
+    return { hasConflict: false, conflictCount: 0 };
+  }
+
+  const matchingParticipants = await getParticipantsByRollNumber(participant.rollNumber);
+  const latestPaymentsByParticipantId = await getLatestPaymentSubmissionsByParticipantIds(
+    matchingParticipants.flatMap((entry) => (entry._id ? [entry._id] : []))
+  );
+
+  const activeConflicts = matchingParticipants.filter((entry) => {
+    if (!entry._id || entry._id.toString() === participant._id!.toString()) {
+      return false;
+    }
+
+    const latestPayment = latestPaymentsByParticipantId.get(entry._id.toString());
+    return Boolean(latestPayment && latestPayment.status !== "rejected");
+  });
+
+  return {
+    hasConflict: activeConflicts.length > 0,
+    conflictCount: activeConflicts.length,
+  };
 }
 
 export const participantRouter = router({
@@ -129,10 +156,13 @@ export const participantRouter = router({
           return null;
         }
 
+        const duplicateReview = await getDuplicateRollNumberReview(participant);
+
         return {
           ...payment,
           participantId: payment.participantId.toString(),
           verifiedBy: payment.verifiedBy?.toString(),
+          duplicateReview,
         };
       } catch (error) {
         console.error("Get payment status error:", error);

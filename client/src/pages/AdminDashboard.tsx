@@ -62,10 +62,10 @@ function toIsoOrRaw(value: string) {
   return date.toISOString();
 }
 
-function formatDateTime(value?: string) {
+function formatDateTime(value?: string | Date) {
   if (!value) return "Not set";
   const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return value;
+  if (Number.isNaN(date.getTime())) return String(value);
   return new Intl.DateTimeFormat("en-US", { dateStyle: "medium", timeStyle: "short" }).format(date);
 }
 
@@ -448,12 +448,13 @@ export default function AdminDashboard() {
                 <div className="py-16 text-center text-slate-500">No payments found.</div>
               ) : (
                 <div className="overflow-x-auto">
-                  <table className="w-full min-w-[760px]">
+                  <table className="w-full min-w-[860px]">
                     <thead>
                       <tr className="border-b border-slate-200 text-left">
                         <th className="px-4 py-3 text-sm font-semibold text-slate-600">Participant</th>
                         <th className="px-4 py-3 text-sm font-semibold text-slate-600">Roll</th>
                         <th className="px-4 py-3 text-sm font-semibold text-slate-600">Payment</th>
+                        <th className="px-4 py-3 text-sm font-semibold text-slate-600">Review</th>
                         <th className="px-4 py-3 text-sm font-semibold text-slate-600">Status</th>
                         <th className="px-4 py-3 text-sm font-semibold text-slate-600">Action</th>
                       </tr>
@@ -467,6 +468,15 @@ export default function AdminDashboard() {
                           </td>
                           <td className="px-4 py-4 text-sm font-semibold text-slate-800">{payment.participant?.rollNumber}</td>
                           <td className="px-4 py-4 text-sm text-slate-700">{payment.paymentMethod}</td>
+                          <td className="px-4 py-4">
+                            {payment.duplicateReview?.hasConflict ? (
+                              <Badge className="bg-amber-100 text-amber-800">
+                                Manual review ({payment.duplicateReview.conflictCount})
+                              </Badge>
+                            ) : (
+                              <Badge className="bg-emerald-100 text-emerald-800">Clear</Badge>
+                            )}
+                          </td>
                           <td className="px-4 py-4">
                             <div className="flex items-center gap-2">
                               {getStatusIcon(payment.status)}
@@ -541,6 +551,39 @@ export default function AdminDashboard() {
                   <p className="mt-1 text-sm text-slate-600">Expiry: {formatDateTime(currentSettings?.expiresAt)}</p>
                 </div>
 
+                {selectedPayment.duplicateReview?.hasConflict && (
+                  <div className="rounded-2xl border border-amber-200 bg-amber-50 p-4">
+                    <p className="text-xs font-bold uppercase tracking-[0.22em] text-amber-700">Manual review required</p>
+                    <p className="mt-2 text-sm font-semibold text-slate-900">
+                      This roll number is also attached to {selectedPayment.duplicateReview.conflictCount} other active participant record(s). Reject the fake submission before approving any card.
+                    </p>
+                    <div className="mt-4 space-y-3">
+                      {selectedPayment.duplicateReview.conflicts.map((conflict) => (
+                        <div key={`${conflict.participantId}-${conflict.paymentId || "no-payment"}`} className="rounded-xl border border-amber-200 bg-white/70 p-3">
+                          <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
+                            <div>
+                              <p className="font-semibold text-slate-900">{conflict.name}</p>
+                              <p className="text-sm text-slate-600">{conflict.email}</p>
+                              <p className="text-sm text-slate-600">{conflict.phone || "No phone provided"}</p>
+                            </div>
+                            <div className="flex flex-wrap gap-2">
+                              <Badge className={getStatusColor(conflict.paymentStatus)}>
+                                {conflict.paymentStatus}
+                              </Badge>
+                              <Badge className="bg-slate-100 text-slate-800">
+                                {conflict.semester} / {conflict.shift}
+                              </Badge>
+                            </div>
+                          </div>
+                          <p className="mt-2 text-xs text-slate-500">
+                            Latest payment submitted: {formatDateTime(conflict.submittedAt)}
+                          </p>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
                 <div className="border-t pt-4">
                   <p className="mb-3 font-semibold text-slate-900">Payment proof</p>
                   <div className="overflow-hidden rounded-xl border border-slate-200 bg-slate-50">
@@ -557,7 +600,7 @@ export default function AdminDashboard() {
                     {selectedPayment.status === "pending" ? (
                       <Button
                         onClick={() => selectedPayment._id && handleApprove(selectedPayment._id.toString())}
-                        disabled={isProcessing || !eventReady}
+                        disabled={isProcessing || !eventReady || selectedPayment.duplicateReview?.hasConflict}
                         className="w-full bg-green-600 text-white hover:bg-green-700"
                       >
                         {isProcessing ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <CheckCircle2 className="mr-2 h-4 w-4" />}
@@ -566,12 +609,18 @@ export default function AdminDashboard() {
                     ) : (
                       <Button
                         onClick={() => selectedPayment._id && handleRefreshCard(selectedPayment._id.toString())}
-                        disabled={isProcessing || !eventReady}
+                        disabled={isProcessing || !eventReady || selectedPayment.duplicateReview?.hasConflict}
                         className="w-full bg-[#173f31] text-white hover:bg-[#0f2b21]"
                       >
                         {isProcessing ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Save className="mr-2 h-4 w-4" />}
                         Update card from current settings
                       </Button>
+                    )}
+
+                    {selectedPayment.duplicateReview?.hasConflict && (
+                      <p className="text-sm text-amber-700">
+                        Approval is blocked until the conflicting roll-number record is reviewed and rejected.
+                      </p>
                     )}
 
                     <div>

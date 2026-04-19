@@ -223,6 +223,28 @@ export async function getParticipantById(id: ObjectId): Promise<Participant | nu
   return db.collection("participants").findOne({ _id: id }) as Promise<Participant | null>;
 }
 
+function escapeRegex(value: string): string {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+export async function getParticipantsByRollNumber(rollNumber: string): Promise<Participant[]> {
+  const db = await getDb();
+  const trimmedRollNumber = rollNumber.trim();
+
+  if (!trimmedRollNumber) {
+    return [];
+  }
+
+  return db
+    .collection("participants")
+    .find({
+      rollNumber: {
+        $regex: new RegExp(`^${escapeRegex(trimmedRollNumber)}$`, "i"),
+      },
+    })
+    .toArray() as Promise<Participant[]>;
+}
+
 export async function getParticipantByEmailAndRollNumber(
   email: string,
   rollNumber: string
@@ -303,6 +325,33 @@ export async function getPaymentSubmissionsByStatus(status: "pending" | "approve
     .find({ status })
     .sort({ createdAt: -1 })
     .toArray() as Promise<PaymentSubmission[]>;
+}
+
+export async function getLatestPaymentSubmissionsByParticipantIds(
+  participantIds: ObjectId[]
+): Promise<Map<string, PaymentSubmission>> {
+  const db = await getDb();
+
+  if (participantIds.length === 0) {
+    return new Map();
+  }
+
+  const submissions = (await db
+    .collection("paymentSubmissions")
+    .find({ participantId: { $in: participantIds } })
+    .sort({ createdAt: -1 })
+    .toArray()) as PaymentSubmission[];
+
+  const latestByParticipantId = new Map<string, PaymentSubmission>();
+
+  for (const submission of submissions) {
+    const key = submission.participantId.toString();
+    if (!latestByParticipantId.has(key)) {
+      latestByParticipantId.set(key, submission);
+    }
+  }
+
+  return latestByParticipantId;
 }
 
 export async function updatePaymentSubmission(

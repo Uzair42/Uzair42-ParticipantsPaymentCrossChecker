@@ -166,6 +166,18 @@ export default function ParticipantDashboard() {
                 </div>
               )}
 
+              {paymentStatus.duplicateReview?.hasConflict && (
+                <div className="bg-amber-50 border border-amber-200 rounded-lg p-4 flex gap-3 mb-6">
+                  <AlertCircle className="h-5 w-5 text-amber-600 flex-shrink-0 mt-0.5" />
+                  <div>
+                    <p className="text-sm font-semibold text-amber-900 mb-1">Duplicate Roll Number Under Review</p>
+                    <p className="text-sm text-amber-800">
+                      Another participant record is using this same roll number. Admin will review both records and reject the fake one before any invitation card can be issued.
+                    </p>
+                  </div>
+                </div>
+              )}
+
               {paymentStatus.status === "pending" && (
                 <div className="bg-yellow-50 border border-yellow-200 rounded-lg p-4 flex gap-3">
                   <AlertCircle className="h-5 w-5 text-yellow-600 flex-shrink-0 mt-0.5" />
