@@ -1,7 +1,7 @@
 import { nanoid } from "nanoid";
 
 function getVerificationBaseUrl() {
-  return process.env.FRONTEND_URL || "http://localhost:3000";
+  return "https://eventpaymentverification-production.up.railway.app";
 }
 
 /**
