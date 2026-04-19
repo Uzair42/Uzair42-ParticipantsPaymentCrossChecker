@@ -53,7 +53,7 @@ export default function VerifyPass() {
         return new URL(window.location.href);
       } catch {}
     }
-    return new URL(location, "http://localhost");
+    return new URL(location, "https://eventpaymentverification-production.up.railway.app/");
   }, [location]);
 
   const queryToken = (() => {
