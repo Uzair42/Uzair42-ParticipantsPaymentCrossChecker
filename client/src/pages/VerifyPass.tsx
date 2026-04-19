@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { useLocation } from "wouter";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -47,10 +47,44 @@ function formatDateTime(value?: string) {
 
 export default function VerifyPass() {
   const [location] = useLocation();
-  const url = useMemo(() => new URL(location, window.location.origin), [location]);
-  const queryToken = url.searchParams.get("token") || "";
-  const initialRawValue = url.searchParams.get("raw") || "";
-  const [lookupValue, setLookupValue] = useState(() => initialRawValue || url.toString());
+  const url = useMemo(() => {
+    if (typeof window !== "undefined") {
+      try {
+        return new URL(window.location.href);
+      } catch {}
+    }
+    return new URL(location, "http://localhost");
+  }, [location]);
+
+  const queryToken = (() => {
+    try {
+      if (typeof window !== "undefined") {
+        const w = new URL(window.location.href);
+        const t = w.searchParams.get("token");
+        if (t) return t;
+      }
+    } catch {}
+    return url.searchParams.get("token") || "";
+  })();
+
+  const initialRawValue = (() => {
+    try {
+      if (typeof window !== "undefined") {
+        const w = new URL(window.location.href);
+        const r = w.searchParams.get("raw");
+        if (r) return r;
+      }
+    } catch {}
+    return url.searchParams.get("raw") || "";
+  })();
+
+  const [lookupValue, setLookupValue] = useState(() => {
+    if (typeof window !== "undefined" && window.location.search && window.location.search.length > 1) {
+      return window.location.href;
+    }
+    return initialRawValue || "";
+  });
+
   const [scannerMessage, setScannerMessage] = useState("");
   const [scannerError, setScannerError] = useState("");
   const [isCameraActive, setIsCameraActive] = useState(false);
@@ -62,7 +96,9 @@ export default function VerifyPass() {
   const scanIntervalRef = useRef<number | null>(null);
   const detectorRef = useRef<BarcodeDetectorLike | null>(null);
   const lookup = useMemo(
-    () => extractLookup(queryToken ? url.toString() : lookupValue),
+    () => extractLookup(
+      queryToken ? (typeof window !== "undefined" ? window.location.href : url.toString()) : lookupValue
+    ),
     [lookupValue, queryToken, url]
   );
 
@@ -78,6 +114,17 @@ export default function VerifyPass() {
 
   const result = verifyQuery.data;
   const details = result?.details;
+
+  // If lookup (from pasted text, camera, or direct URL) contains a token/raw value, explicitly trigger a refetch to ensure verification runs
+  useEffect(() => {
+    if (lookup.token || lookup.rawValue) {
+      // avoid calling while already fetching
+      if (!verifyQuery.isFetching && !verifyQuery.isLoading) {
+        void verifyQuery.refetch();
+      }
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [lookup.token, lookup.rawValue]);
 
   useEffect(() => {
     if (typeof window === "undefined") {
@@ -299,7 +346,6 @@ export default function VerifyPass() {
                     />
                   </label>
                 </div> */}
-                
               </div>
 
               <div className="space-y-3 rounded-2xl border border-slate-200 bg-slate-50 p-4">
@@ -325,6 +371,13 @@ export default function VerifyPass() {
             <Textarea
               value={lookupValue}
               onChange={(e) => setLookupValue(e.target.value)}
+              onPaste={(e: React.ClipboardEvent<HTMLTextAreaElement>) => {
+                const pasted = e.clipboardData?.getData("text") || "";
+                if (pasted) {
+                  e.preventDefault();
+                  setLookupValue(pasted);
+                }
+              }}
               placeholder="Paste scanned QR content here..."
               className="min-h-28"
             />
