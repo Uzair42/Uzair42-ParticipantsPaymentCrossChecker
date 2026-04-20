@@ -87,6 +87,14 @@ export const participantRouter = router({
         const participant = await requireParticipant(input.participantId);
         const participantId = participant._id!;
 
+        // Check if participant is blocked
+        if (participant.isBlocked) {
+          return {
+            success: false,
+            error: "Your account has been blocked from submitting payments. Please contact admin.",
+          };
+        }
+
         const existingPayment = await getPaymentSubmissionByParticipantId(participantId);
         if (
           existingPayment &&

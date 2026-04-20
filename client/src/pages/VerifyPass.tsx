@@ -405,11 +405,11 @@ export default function VerifyPass() {
         ) : null}
 
         {result ? (
-          <Card className="border-0 bg-white/95 shadow-xl">
+          <Card className="bg-emerald-200 border-0 shadow-xl">
             <CardHeader>
-              <CardTitle className="flex items-center gap-3 text-slate-900">
+              <CardTitle className="animate-bounce flex text-4xl text items-center gap-3 text-slate-900">
                 {result.valid ? (
-                  <BadgeCheck className="h-6 w-6 text-emerald-600" />
+                  <BadgeCheck className="animate-pulse h-6 w-6 text-emerald-600" />
                 ) : (
                   <ShieldAlert className="h-6 w-6 text-red-600" />
                 )}

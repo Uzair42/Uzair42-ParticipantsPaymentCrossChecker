@@ -97,6 +97,7 @@ export interface Participant {
   rollNumber: string;
   semester: "2" | "4" | "6" | "8" | "ADP";
   shift: "morning" | "evening";
+  isBlocked?: boolean;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -261,6 +262,7 @@ export async function createParticipant(participant: Omit<Participant, "_id" | "
 
   const result = await db.collection("participants").insertOne({
     ...participant,
+    isBlocked: false,
     createdAt: now,
     updatedAt: now,
   });
@@ -268,9 +270,28 @@ export async function createParticipant(participant: Omit<Participant, "_id" | "
   return {
     _id: result.insertedId,
     ...participant,
+    isBlocked: false,
     createdAt: now,
     updatedAt: now,
   };
+}
+
+export async function blockParticipant(participantId: ObjectId, isBlocked: boolean): Promise<Participant | null> {
+  const db = await getDb();
+  const now = new Date();
+
+  const result = await db.collection("participants").findOneAndUpdate(
+    { _id: participantId },
+    {
+      $set: {
+        isBlocked,
+        updatedAt: now,
+      },
+    },
+    { returnDocument: "after" }
+  );
+
+  return (result?.value || result) as Participant | null;
 }
 
 export async function createPaymentSubmission(submission: Omit<PaymentSubmission, "_id" | "createdAt" | "updatedAt">): Promise<PaymentSubmission> {

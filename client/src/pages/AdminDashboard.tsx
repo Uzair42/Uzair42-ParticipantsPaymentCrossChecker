@@ -96,6 +96,7 @@ export default function AdminDashboard() {
   const approveMutation = trpc.admin.approvePayment.useMutation();
   const refreshCardMutation = trpc.admin.refreshCard.useMutation();
   const rejectMutation = trpc.admin.rejectPayment.useMutation();
+  const blockParticipantMutation = trpc.admin.blockParticipant.useMutation();
 
   useEffect(() => {
     const settings = eventSettingsQuery.data?.settings;
@@ -263,6 +264,23 @@ export default function AdminDashboard() {
       setProcessingIds((prev) => {
         const next = new Set(prev);
         next.delete(paymentId);
+        return next;
+      });
+    }
+  }
+
+  async function handleBlockParticipant(participantId: string, isBlocked: boolean) {
+    setProcessingIds((prev) => new Set(prev).add(participantId));
+    try {
+      await blockParticipantMutation.mutateAsync({ participantId, isBlocked });
+      toast.success(isBlocked ? "Participant blocked." : "Participant unblocked.");
+      await paymentsQuery.refetch();
+    } catch (error: any) {
+      toast.error(error?.message || "Failed to update participant status");
+    } finally {
+      setProcessingIds((prev) => {
+        const next = new Set(prev);
+        next.delete(participantId);
         return next;
       });
     }
@@ -582,9 +600,14 @@ export default function AdminDashboard() {
 
               <div className="mt-6 space-y-6">
                 <div className="grid gap-4 sm:grid-cols-2">
-                  <div>
-                    <p className="text-sm font-semibold text-slate-500">Name</p>
-                    <p className="font-semibold text-slate-900">{selectedPayment.user?.name}</p>
+                  <div className="sm:col-span-2 flex items-center justify-between">
+                    <div>
+                      <p className="text-sm font-semibold text-slate-500">Name</p>
+                      <p className="font-semibold text-slate-900">{selectedPayment.user?.name}</p>
+                    </div>
+                    {selectedPayment.participant?.isBlocked && (
+                      <Badge className="bg-red-100 text-red-800">🚫 Blocked</Badge>
+                    )}
                   </div>
                   <div>
                     <p className="text-sm font-semibold text-slate-500">Email</p>
@@ -761,6 +784,24 @@ export default function AdminDashboard() {
                         )}
                       </Button>
                     </div>
+
+                    <Button
+                      onClick={() => selectedPayment.participant?._id && handleBlockParticipant(selectedPayment.participant._id.toString(), !selectedPayment.participant?.isBlocked)}
+                      disabled={processingIds.has(selectedPayment.participant?._id?.toString() || "")}
+                      className={selectedPayment.participant?.isBlocked ? "w-full bg-slate-600 text-white hover:bg-slate-700" : "w-full bg-amber-600 text-white hover:bg-amber-700"}
+                      variant="outline"
+                    >
+                      {processingIds.has(selectedPayment.participant?._id?.toString() || "") ? (
+                        <>
+                          <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                          {selectedPayment.participant?.isBlocked ? "Unblocking..." : "Blocking..."}
+                        </>
+                      ) : (
+                        <>
+                          {selectedPayment.participant?.isBlocked ? "🔓 Unblock Participant" : "🔒 Block Participant"}
+                        </>
+                      )}
+                    </Button>
                   </div>
                 )}
               </div>

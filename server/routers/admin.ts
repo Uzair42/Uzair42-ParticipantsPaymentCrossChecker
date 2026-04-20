@@ -2,6 +2,7 @@ import { z } from "zod";
 import { TRPCError } from "@trpc/server";
 import { publicProcedure, router } from "../_core/trpc";
 import {
+  blockParticipant,
   createInvitationCard,
   getAllAdmins,
   getAllPaymentSubmissions,
@@ -244,6 +245,7 @@ export const adminRouter = router({
                 semester: participant?.semester,
                 shift: participant?.shift,
                 phone: participant?.phone,
+                isBlocked: participant?.isBlocked,
               },
               user: {
                 name: user?.name ?? participant?.name,
@@ -593,4 +595,36 @@ export const adminRouter = router({
       });
     }
   }),
+
+  blockParticipant: publicProcedure
+    .input(
+      z.object({
+        participantId: z.string(),
+        isBlocked: z.boolean(),
+      })
+    )
+    .mutation(async ({ input }) => {
+      try {
+        const participant = await blockParticipant(new ObjectId(input.participantId), input.isBlocked);
+
+        if (!participant) {
+          throw new TRPCError({
+            code: "NOT_FOUND",
+            message: "Participant not found",
+          });
+        }
+
+        return {
+          success: true,
+          participant,
+          message: `Participant ${input.isBlocked ? "blocked" : "unblocked"} successfully`,
+        };
+      } catch (error) {
+        console.error("Block participant error:", error);
+        throw new TRPCError({
+          code: "INTERNAL_SERVER_ERROR",
+          message: "Failed to update participant block status",
+        });
+      }
+    }),
 });
