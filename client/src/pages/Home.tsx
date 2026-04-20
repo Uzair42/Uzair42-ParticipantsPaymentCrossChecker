@@ -39,10 +39,10 @@ export default function Home() {
       <div className="landing-orb animate-float-delayed right-[-3rem] top-32 h-40 w-40 bg-emerald-300/60 sm:h-56 sm:w-56" />
       <div className="landing-orb animate-float-soft bottom-20 left-1/2 h-32 w-32 -translate-x-1/2 bg-sky-200/60 sm:h-44 sm:w-44" />
 
-      <header className="sticky top-0 z-50 border-b border-white/50 bg-white/70 backdrop-blur-xl">
+      <header className="sticky  top-0 z-50 border-b border-white/50 bg-white/70 backdrop-blur-xl">
         <div className="mx-auto flex max-w-7xl flex-col gap-4 px-4 py-3 sm:px-6 lg:flex-row lg:items-center lg:justify-between lg:px-8">
           <div className="flex items-center gap-3">
-            <div className="animate-bounce flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-[#018790] text-white shadow-2xl shadow-purple-200">
+            <div className="animate-pulse  flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-[#018790] text-white shadow-2xl shadow-purple-200">
               <BuildingIcon  className="h-300 w-330 sm:w-20 sm:h-20 md:w-24 md:h-24 lg:w-32 lg:h-32" />
             </div>
             <div className="min-w-0">
@@ -55,11 +55,11 @@ export default function Home() {
 
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between lg:justify-end">
             
-            <div className=" animate-pulse stroke-blue-900 flex gap-2">
+            <div className=" animate-pulse  stroke-blue-900 flex gap-2">
               <Button
                 onClick={() => navigate("/verify-pass")}
                 variant="outline"
-                className="h-10 flex-1 stroke-blue-900 rounded-full border-emerald-200 bg-white/90 px-4 text-xs font-bold uppercase tracking-[0.14em] text-emerald-900 sm:flex-none hover:bg-[#5C6F2B] hover:text-white"
+                className="h-10 text-amber-700 flex-1 stroke-blue-900 rounded-full border-emerald-200 bg-amber-700 px-4 text-xs  font-bold uppercase tracking-[0.14em] text-white sm:flex-none hover:bg-[#5C6F2B] hover:text-white"
               >
                 Verify QR Code 
               </Button>
@@ -128,7 +128,7 @@ export default function Home() {
             </div>
           </div>
 
-          <div className="animate-rise-in space-y-6 [animation-delay:140ms]">
+          <div className="animate-out space-y-6 [animation-delay:140ms]">
             <Card className="hero-glow glow-border overflow-hidden rounded-[2rem] border-0 bg-[linear-gradient(140deg,#0d1d16_0%,#174735_52%,#b9811a_100%)] text-white">
               <CardHeader className="pb-2">
                 <div className="flex flex-wrap items-center justify-between gap-3">
@@ -145,7 +145,7 @@ export default function Home() {
               <CardContent className="space-y-5">
                 <div>
                   <p className="text-[11px] font-bold uppercase tracking-[0.24em] text-amber-100/80 sm:text-xs">Title</p>
-                  <h2 className="font-display mt-2 text-3xl font-black uppercase leading-tight tracking-[0.05em] sm:text-4xl">
+                  <h2 className=" animate-pulse font-display mt-2 text-3xl font-black uppercase leading-tight tracking-[0.05em] sm:text-4xl">
                     {settings?.eventTitle || "Awaiting admin setup"}
                   </h2>
                   {settings?.eventSubtitle ? <p className="mt-3 max-w-xl text-sm text-emerald-50/85">{settings.eventSubtitle}</p> : null}
