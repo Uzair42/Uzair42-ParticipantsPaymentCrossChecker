@@ -331,7 +331,17 @@ export const adminRouter = router({
     .mutation(async ({ input }) => {
       try {
         const paymentId = new ObjectId(input.paymentId);
-        const { payment, participant, cardPayload } = await buildInvitationCardForPayment(paymentId);
+        const payment = await getPaymentSubmissionById(paymentId);
+
+        if (!payment) {
+          throw new TRPCError({
+            code: "NOT_FOUND",
+            message: "Payment not found",
+          });
+        }
+
+        // Generate QR card for ALL payments (both digital and cash)
+        const { participant, cardPayload } = await buildInvitationCardForPayment(paymentId);
 
         const updatedPayment = await updatePaymentSubmission(paymentId, {
           status: "approved",
@@ -376,7 +386,9 @@ export const adminRouter = router({
           success: true,
           payment: updatedPayment,
           card,
-          message: "Payment approved and invitation card generated",
+          message: payment.paymentMethod === "Cash" 
+            ? "Cash payment approved and QR card generated" 
+            : "Payment approved and invitation card generated",
         };
       } catch (error) {
         console.error("Approve payment error:", error);
@@ -471,10 +483,13 @@ export const adminRouter = router({
           throw new Error("Failed to update payment");
         }
 
-        try {
-          await deleteFile(payment.screenshotCloudinaryKey);
-        } catch (deleteError) {
-          console.error("Failed to delete screenshot:", deleteError);
+        // Only delete screenshot for digital payments
+        if (payment.paymentMethod !== "Cash" && payment.screenshotCloudinaryKey) {
+          try {
+            await deleteFile(payment.screenshotCloudinaryKey);
+          } catch (deleteError) {
+            console.error("Failed to delete screenshot:", deleteError);
+          }
         }
 
         const participant = await getParticipantById(payment.participantId);

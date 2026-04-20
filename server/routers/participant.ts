@@ -15,7 +15,7 @@ import { uploadFile, validateFile } from "../cloudinary";
 import { ObjectId } from "mongodb";
 import { parseQRCodePayload } from "../qrcode";
 
-const PAYMENT_METHODS = z.enum(["JazzCash", "EasyPaisa", "Allied Bank", "Other"]);
+const PAYMENT_METHODS = z.enum(["JazzCash", "EasyPaisa", "Allied Bank", "Other", "Cash"]);
 
 function parseParticipantId(participantId: string): ObjectId {
   try {
@@ -75,11 +75,11 @@ export const participantRouter = router({
     .input(
       z.object({
         participantId: z.string().min(1, "Participant ID is required"),
-        accountName: z.string().min(1, "Account name is required"),
-        accountNumber: z.string().min(1, "Account number is required"),
+        accountName: z.string().min(1, "Name is required"),
+        accountNumber: z.string().min(1, "Number is required"),
         paymentMethod: PAYMENT_METHODS,
-        screenshotBase64: z.string().min(1, "Screenshot is required"),
-        screenshotFileName: z.string().min(1, "File name is required"),
+        screenshotBase64: z.string().default(""),
+        screenshotFileName: z.string().default(""),
       })
     )
     .mutation(async ({ input }) => {
@@ -98,47 +98,74 @@ export const participantRouter = router({
           };
         }
 
-        const buffer = Buffer.from(input.screenshotBase64, "base64");
-        const file = {
-          name: input.screenshotFileName,
-          size: buffer.length,
-          type: "image/jpeg",
-        };
+        // Handle digital payments (require screenshot)
+        if (input.paymentMethod !== "Cash") {
+          if (!input.screenshotBase64 || !input.screenshotFileName) {
+            return {
+              success: false,
+              error: "Screenshot is required for digital payments",
+            };
+          }
 
-        const validation = validateFile(
-          file as unknown as File,
-          5,
-          ["image/jpeg", "image/png", "image/webp"]
-        );
+          const buffer = Buffer.from(input.screenshotBase64, "base64");
+          const file = {
+            name: input.screenshotFileName,
+            size: buffer.length,
+            type: "image/jpeg",
+          };
 
-        if (!validation.valid) {
+          const validation = validateFile(
+            file as unknown as File,
+            5,
+            ["image/jpeg", "image/png", "image/webp"]
+          );
+
+          if (!validation.valid) {
+            return {
+              success: false,
+              error: validation.error,
+            };
+          }
+
+          const uploadResult = await uploadFile(
+            buffer,
+            input.screenshotFileName,
+            `event-payments/${participant.rollNumber}`
+          );
+
+          const payment = await createPaymentSubmission({
+            participantId,
+            screenshotUrl: uploadResult.secureUrl,
+            screenshotCloudinaryKey: uploadResult.publicId,
+            accountName: input.accountName,
+            accountNumber: input.accountNumber,
+            paymentMethod: input.paymentMethod,
+            status: "pending",
+          });
+
           return {
-            success: false,
-            error: validation.error,
+            success: true,
+            payment,
+            message: "Payment submitted successfully. Admins will verify shortly.",
+          };
+        } else {
+          // Handle cash payments (no screenshot)
+          const payment = await createPaymentSubmission({
+            participantId,
+            screenshotUrl: "", // No screenshot for cash
+            screenshotCloudinaryKey: "",
+            accountName: input.accountName, // Recipient name
+            accountNumber: input.accountNumber, // CR/GR level
+            paymentMethod: "Cash",
+            status: "pending",
+          });
+
+          return {
+            success: true,
+            payment,
+            message: "Cash payment submitted. Awaiting admin approval.",
           };
         }
-
-        const uploadResult = await uploadFile(
-          buffer,
-          input.screenshotFileName,
-          `event-payments/${participant.rollNumber}`
-        );
-
-        const payment = await createPaymentSubmission({
-          participantId,
-          screenshotUrl: uploadResult.secureUrl,
-          screenshotCloudinaryKey: uploadResult.publicId,
-          accountName: input.accountName,
-          accountNumber: input.accountNumber,
-          paymentMethod: input.paymentMethod,
-          status: "pending",
-        });
-
-        return {
-          success: true,
-          payment,
-          message: "Payment submitted successfully. Admins will verify shortly.",
-        };
       } catch (error) {
         console.error("Payment submission error:", error);
         throw new Error("Failed to submit payment");

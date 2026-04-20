@@ -74,7 +74,9 @@ export default function AdminDashboard() {
   const [selectedPaymentId, setSelectedPaymentId] = useState<string | null>(null);
   const [rejectionReason, setRejectionReason] = useState("");
   const [isProcessing, setIsProcessing] = useState(false);
+  const [processingIds, setProcessingIds] = useState<Set<string>>(new Set());
   const [filterStatus, setFilterStatus] = useState<"pending" | "approved" | "rejected" | undefined>();
+  const [filterPaymentType, setFilterPaymentType] = useState<"all" | "digital" | "cash">("all");
   const [eventForm, setEventForm] = useState<EventFormState>(EMPTY_FORM);
   const paymentsQuery = trpc.admin.listPayments.useQuery(
     {
@@ -145,7 +147,15 @@ export default function AdminDashboard() {
   }
 
   const stats = statsQuery.data?.stats;
-  const payments = paymentsQuery.data?.payments || [];
+  const allPayments = paymentsQuery.data?.payments || [];
+  const payments = allPayments.filter((payment) => {
+    if (filterPaymentType === "digital") {
+      return !!payment.screenshotUrl;
+    } else if (filterPaymentType === "cash") {
+      return !payment.screenshotUrl;
+    }
+    return true;
+  });
   const currentSettings = eventSettingsQuery.data?.settings;
   const eventReady = Boolean(currentSettings);
 
@@ -183,19 +193,33 @@ export default function AdminDashboard() {
   }
 
   async function handleApprove(paymentId: string) {
-    setIsProcessing(true);
+    setProcessingIds((prev) => new Set(prev).add(paymentId));
     try {
       await approveMutation.mutateAsync({
         paymentId,
         adminNotes: "Payment verified by admin",
       });
 
-      toast.success("Payment approved and card generated.");
+      toast.success("Payment approved. Card will be generated shortly.");
       await Promise.all([paymentsQuery.refetch(), statsQuery.refetch()]);
+      
+      // Defer card generation - don't block the UI
+      setTimeout(async () => {
+        try {
+          await refreshCardMutation.mutateAsync({ paymentId });
+          await paymentsQuery.refetch();
+        } catch (error) {
+          console.error("Card generation failed:", error);
+        }
+      }, 500);
     } catch (error: any) {
       toast.error(error?.message || "Failed to approve payment");
     } finally {
-      setIsProcessing(false);
+      setProcessingIds((prev) => {
+        const next = new Set(prev);
+        next.delete(paymentId);
+        return next;
+      });
     }
   }
 
@@ -205,7 +229,7 @@ export default function AdminDashboard() {
       return;
     }
 
-    setIsProcessing(true);
+    setProcessingIds((prev) => new Set(prev).add(paymentId));
     try {
       await rejectMutation.mutateAsync({
         paymentId,
@@ -219,12 +243,16 @@ export default function AdminDashboard() {
     } catch (error: any) {
       toast.error(error?.message || "Failed to reject payment");
     } finally {
-      setIsProcessing(false);
+      setProcessingIds((prev) => {
+        const next = new Set(prev);
+        next.delete(paymentId);
+        return next;
+      });
     }
   }
 
   async function handleRefreshCard(paymentId: string) {
-    setIsProcessing(true);
+    setProcessingIds((prev) => new Set(prev).add(paymentId));
     try {
       await refreshCardMutation.mutateAsync({ paymentId });
       toast.success("Invitation card updated.");
@@ -232,7 +260,11 @@ export default function AdminDashboard() {
     } catch (error: any) {
       toast.error(error?.message || "Failed to update card");
     } finally {
-      setIsProcessing(false);
+      setProcessingIds((prev) => {
+        const next = new Set(prev);
+        next.delete(paymentId);
+        return next;
+      });
     }
   }
 
@@ -430,11 +462,20 @@ export default function AdminDashboard() {
                   Approve only after the active event details above are correct.
                 </CardDescription>
               </div>
-              <div className="flex flex-wrap gap-2">
-                <Button variant={filterStatus === undefined ? "default" : "outline"} onClick={() => setFilterStatus(undefined)} className={filterStatus === undefined ? "bg-[#173f31] hover:bg-[#0f2b21]" : ""}>All</Button>
-                <Button variant={filterStatus === "pending" ? "default" : "outline"} onClick={() => setFilterStatus("pending")} className={filterStatus === "pending" ? "bg-yellow-600 hover:bg-yellow-700" : ""}>Pending</Button>
-                <Button variant={filterStatus === "approved" ? "default" : "outline"} onClick={() => setFilterStatus("approved")} className={filterStatus === "approved" ? "bg-green-600 hover:bg-green-700" : ""}>Approved</Button>
-                <Button variant={filterStatus === "rejected" ? "default" : "outline"} onClick={() => setFilterStatus("rejected")} className={filterStatus === "rejected" ? "bg-red-600 hover:bg-red-700" : ""}>Rejected</Button>
+              <div className="flex flex-col gap-3">
+                <div className="flex flex-wrap gap-2">
+                  <span className="text-xs font-semibold text-slate-600 self-center mr-2">Status:</span>
+                  <Button variant={filterStatus === undefined ? "default" : "outline"} onClick={() => setFilterStatus(undefined)} className={filterStatus === undefined ? "bg-[#173f31] hover:bg-[#0f2b21]" : ""}>All</Button>
+                  <Button variant={filterStatus === "pending" ? "default" : "outline"} onClick={() => setFilterStatus("pending")} className={filterStatus === "pending" ? "bg-yellow-600 hover:bg-yellow-700" : ""}>Pending</Button>
+                  <Button variant={filterStatus === "approved" ? "default" : "outline"} onClick={() => setFilterStatus("approved")} className={filterStatus === "approved" ? "bg-green-600 hover:bg-green-700" : ""}>Approved</Button>
+                  <Button variant={filterStatus === "rejected" ? "default" : "outline"} onClick={() => setFilterStatus("rejected")} className={filterStatus === "rejected" ? "bg-red-600 hover:bg-red-700" : ""}>Rejected</Button>
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  <span className="text-xs font-semibold text-slate-600 self-center mr-2">Type:</span>
+                  <Button variant={filterPaymentType === "all" ? "default" : "outline"} onClick={() => setFilterPaymentType("all")} className={filterPaymentType === "all" ? "bg-[#173f31] hover:bg-[#0f2b21]" : ""}>All Types</Button>
+                  <Button variant={filterPaymentType === "digital" ? "default" : "outline"} onClick={() => setFilterPaymentType("digital")} className={filterPaymentType === "digital" ? "bg-emerald-600 hover:bg-emerald-700" : ""}>Digital</Button>
+                  <Button variant={filterPaymentType === "cash" ? "default" : "outline"} onClick={() => setFilterPaymentType("cash")} className={filterPaymentType === "cash" ? "bg-blue-600 hover:bg-blue-700" : ""}>Cash</Button>
+                </div>
               </div>
             </CardHeader>
             <CardContent className="pt-0">
@@ -453,49 +494,70 @@ export default function AdminDashboard() {
                       <tr className="border-b border-slate-200 text-left">
                         <th className="px-4 py-3 text-sm font-semibold text-slate-600">Participant</th>
                         <th className="px-4 py-3 text-sm font-semibold text-slate-600">Roll</th>
-                        <th className="px-4 py-3 text-sm font-semibold text-slate-600">Payment</th>
+                        <th className="px-4 py-3 text-sm font-semibold text-slate-600">Payment Type</th>
+                        <th className="px-4 py-3 text-sm font-semibold text-slate-600">Details</th>
                         <th className="px-4 py-3 text-sm font-semibold text-slate-600">Review</th>
                         <th className="px-4 py-3 text-sm font-semibold text-slate-600">Status</th>
                         <th className="px-4 py-3 text-sm font-semibold text-slate-600">Action</th>
                       </tr>
                     </thead>
                     <tbody>
-                      {payments.map((payment) => (
-                        <tr key={payment._id?.toString()} className="border-b border-slate-100 hover:bg-slate-50/70">
-                          <td className="px-4 py-4">
-                            <p className="font-semibold text-slate-900">{payment.user?.name || "N/A"}</p>
-                            <p className="text-sm text-slate-500">{payment.user?.email || "No email"}</p>
-                          </td>
-                          <td className="px-4 py-4 text-sm font-semibold text-slate-800">{payment.participant?.rollNumber}</td>
-                          <td className="px-4 py-4 text-sm text-slate-700">{payment.paymentMethod}</td>
-                          <td className="px-4 py-4">
-                            {payment.duplicateReview?.hasConflict ? (
-                              <Badge className="bg-amber-100 text-amber-800">
-                                Manual review ({payment.duplicateReview.conflictCount})
+                      {payments.map((payment) => {
+                        const isProcessing = processingIds.has(payment._id?.toString() || "");
+                        const isCashPayment = !payment.screenshotUrl;
+                        
+                        return (
+                          <tr key={payment._id?.toString()} className="border-b border-slate-100 hover:bg-slate-50/70">
+                            <td className="px-4 py-4">
+                              <p className="font-semibold text-slate-900">{payment.user?.name || "N/A"}</p>
+                              <p className="text-sm text-slate-500">{payment.user?.email || "No email"}</p>
+                            </td>
+                            <td className="px-4 py-4 text-sm font-semibold text-slate-800">{payment.participant?.rollNumber}</td>
+                            <td className="px-4 py-4">
+                              <Badge className={isCashPayment ? "bg-blue-100 text-blue-800" : "bg-emerald-100 text-emerald-800"}>
+                                {isCashPayment ? "Cash" : "Digital"}
                               </Badge>
-                            ) : (
-                              <Badge className="bg-emerald-100 text-emerald-800">Clear</Badge>
-                            )}
-                          </td>
-                          <td className="px-4 py-4">
-                            <div className="flex items-center gap-2">
-                              {getStatusIcon(payment.status)}
-                              <Badge className={getStatusColor(payment.status)}>{payment.status}</Badge>
-                            </div>
-                          </td>
-                          <td className="px-4 py-4">
-                            <Button
-                              size="sm"
-                              variant="outline"
-                              onClick={() => payment._id && setSelectedPaymentId(payment._id.toString())}
-                              className="text-blue-700"
-                            >
-                              <Eye className="mr-2 h-4 w-4" />
-                              Review
-                            </Button>
-                          </td>
-                        </tr>
-                      ))}
+                            </td>
+                            <td className="px-4 py-4 text-sm text-slate-700">
+                              {isCashPayment ? (
+                                <div>
+                                  <p className="font-semibold">{payment.paymentMethod}</p>
+                                  <p className="text-xs text-slate-500">{payment.accountName || "N/A"}</p>
+                                </div>
+                              ) : (
+                                <p>{payment.paymentMethod}</p>
+                              )}
+                            </td>
+                            <td className="px-4 py-4">
+                              {payment.duplicateReview?.hasConflict ? (
+                                <Badge className="bg-amber-100 text-amber-800">
+                                  Manual review ({payment.duplicateReview.conflictCount})
+                                </Badge>
+                              ) : (
+                                <Badge className="bg-emerald-100 text-emerald-800">Clear</Badge>
+                              )}
+                            </td>
+                            <td className="px-4 py-4">
+                              <div className="flex items-center gap-2">
+                                {getStatusIcon(payment.status)}
+                                <Badge className={getStatusColor(payment.status)}>{payment.status}</Badge>
+                              </div>
+                            </td>
+                            <td className="px-4 py-4">
+                              <Button
+                                size="sm"
+                                variant="outline"
+                                onClick={() => payment._id && setSelectedPaymentId(payment._id.toString())}
+                                disabled={isProcessing}
+                                className="text-blue-700"
+                              >
+                                <Eye className="mr-2 h-4 w-4" />
+                                {isProcessing ? "Processing..." : "Review"}
+                              </Button>
+                            </td>
+                          </tr>
+                        );
+                      })}
                     </tbody>
                   </table>
                 </div>
@@ -512,7 +574,9 @@ export default function AdminDashboard() {
               <DialogHeader>
                 <DialogTitle>Payment review</DialogTitle>
                 <DialogDescription>
-                  Confirm the payment, then generate a QR invitation card using the active event settings.
+                  {selectedPayment.screenshotUrl 
+                    ? "Confirm the digital payment, then generate a QR invitation card using the active event settings."
+                    : "Confirm the cash payment details for approval or rejection."}
                 </DialogDescription>
               </DialogHeader>
 
@@ -551,6 +615,29 @@ export default function AdminDashboard() {
                   <p className="mt-1 text-sm text-slate-600">Expiry: {formatDateTime(currentSettings?.expiresAt)}</p>
                 </div>
 
+                {/* Cash Payment Details */}
+                {!selectedPayment.screenshotUrl && (
+                  <div className="rounded-2xl border border-blue-200 bg-blue-50 p-4">
+                    <p className="text-xs font-bold uppercase tracking-[0.22em] text-blue-700">Cash Payment Details</p>
+                    <div className="mt-4 space-y-3">
+                      <div className="grid gap-2 sm:grid-cols-2">
+                        <div>
+                          <p className="text-xs font-semibold text-blue-600">Payment Type</p>
+                          <p className="mt-1 font-semibold text-slate-900">Cash Hand Over</p>
+                        </div>
+                        <div>
+                          <p className="text-xs font-semibold text-blue-600">Class/Grade Level</p>
+                          <p className="mt-1 font-semibold text-slate-900">{selectedPayment.paymentMethod}</p>
+                        </div>
+                      </div>
+                      <div>
+                        <p className="text-xs font-semibold text-blue-600">Recipient Name</p>
+                        <p className="mt-1 font-semibold text-slate-900">{selectedPayment.accountName}</p>
+                      </div>
+                    </div>
+                  </div>
+                )}
+
                 {selectedPayment.duplicateReview?.hasConflict && (
                   <div className="rounded-2xl border border-amber-200 bg-amber-50 p-4">
                     <p className="text-xs font-bold uppercase tracking-[0.22em] text-amber-700">Manual review required</p>
@@ -584,36 +671,57 @@ export default function AdminDashboard() {
                   </div>
                 )}
 
-                <div className="border-t pt-4">
-                  <p className="mb-3 font-semibold text-slate-900">Payment proof</p>
-                  <div className="overflow-hidden rounded-xl border border-slate-200 bg-slate-50">
-                    <img
-                      src={selectedPayment.screenshotUrl}
-                      alt="Transaction screenshot"
-                      className="max-h-[65vh] w-full object-contain"
-                    />
+                {/* Digital Payment Proof */}
+                {selectedPayment.screenshotUrl && (
+                  <div className="border-t pt-4">
+                    <p className="mb-3 font-semibold text-slate-900">Payment proof</p>
+                    <div className="overflow-hidden rounded-xl border border-slate-200 bg-slate-50">
+                      <img
+                        src={selectedPayment.screenshotUrl}
+                        alt="Transaction screenshot"
+                        className="max-h-[65vh] w-full object-contain"
+                      />
+                    </div>
                   </div>
-                </div>
+                )}
 
                 {(selectedPayment.status === "pending" || selectedPayment.status === "approved") && (
                   <div className="space-y-3 border-t pt-4">
                     {selectedPayment.status === "pending" ? (
                       <Button
                         onClick={() => selectedPayment._id && handleApprove(selectedPayment._id.toString())}
-                        disabled={isProcessing || !eventReady || selectedPayment.duplicateReview?.hasConflict}
+                        disabled={processingIds.has(selectedPayment._id?.toString() || "") || !eventReady || selectedPayment.duplicateReview?.hasConflict}
                         className="w-full bg-green-600 text-white hover:bg-green-700"
                       >
-                        {isProcessing ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <CheckCircle2 className="mr-2 h-4 w-4" />}
-                        Approve and generate card
+                        {processingIds.has(selectedPayment._id?.toString() || "") ? (
+                          <>
+                            <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                            Approving...
+                          </>
+                        ) : (
+                          <>
+                            <CheckCircle2 className="mr-2 h-4 w-4" />
+                            Approve Payment
+                          </>
+                        )}
                       </Button>
                     ) : (
                       <Button
                         onClick={() => selectedPayment._id && handleRefreshCard(selectedPayment._id.toString())}
-                        disabled={isProcessing || !eventReady || selectedPayment.duplicateReview?.hasConflict}
+                        disabled={processingIds.has(selectedPayment._id?.toString() || "") || !eventReady || selectedPayment.duplicateReview?.hasConflict}
                         className="w-full bg-[#173f31] text-white hover:bg-[#0f2b21]"
                       >
-                        {isProcessing ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Save className="mr-2 h-4 w-4" />}
-                        Update card from current settings
+                        {processingIds.has(selectedPayment._id?.toString() || "") ? (
+                          <>
+                            <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                            Updating...
+                          </>
+                        ) : (
+                          <>
+                            <Save className="mr-2 h-4 w-4" />
+                            Update Card
+                          </>
+                        )}
                       </Button>
                     )}
 
@@ -637,11 +745,20 @@ export default function AdminDashboard() {
                       />
                       <Button
                         onClick={() => selectedPayment._id && handleReject(selectedPayment._id.toString())}
-                        disabled={isProcessing}
+                        disabled={processingIds.has(selectedPayment._id?.toString() || "")}
                         className="w-full bg-red-600 text-white hover:bg-red-700"
                       >
-                        {isProcessing ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <XCircle className="mr-2 h-4 w-4" />}
-                        {selectedPayment.status === "approved" ? "Reject participant and invalidate card" : "Reject payment"}
+                        {processingIds.has(selectedPayment._id?.toString() || "") ? (
+                          <>
+                            <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                            Rejecting...
+                          </>
+                        ) : (
+                          <>
+                            <XCircle className="mr-2 h-4 w-4" />
+                            {selectedPayment.status === "approved" ? "Reject Participant & Invalidate Card" : "Reject Payment"}
+                          </>
+                        )}
                       </Button>
                     </div>
                   </div>
