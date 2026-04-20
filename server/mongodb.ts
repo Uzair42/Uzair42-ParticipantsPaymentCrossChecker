@@ -504,3 +504,48 @@ export async function promoteUserToAdmin(userId: ObjectId): Promise<User | null>
   const doc = result?.value || result;
   return doc && doc._id ? (doc as User) : null;
 }
+
+export async function getAllParticipants(limit: number = 100, skip: number = 0): Promise<Participant[]> {
+  const db = await getDb();
+  return db
+    .collection("participants")
+    .find({})
+    .sort({ createdAt: -1 })
+    .limit(limit)
+    .skip(skip)
+    .toArray() as Promise<Participant[]>;
+}
+
+export async function deleteParticipant(participantId: ObjectId): Promise<boolean> {
+  const db = await getDb();
+
+  // Delete payment submissions related to this participant
+  await db.collection("paymentSubmissions").deleteMany({ participantId });
+
+  // Delete invitation cards related to this participant
+  await db.collection("invitationCards").deleteMany({ participantId });
+
+  // Delete the participant
+  const result = await db.collection("participants").deleteOne({ _id: participantId });
+
+  return result.deletedCount > 0;
+}
+
+export async function deletePaymentSubmission(paymentId: ObjectId): Promise<PaymentSubmission | null> {
+  const db = await getDb();
+
+  // Get payment first to access its data before deletion
+  const payment = await getPaymentSubmissionById(paymentId);
+  
+  if (!payment) {
+    return null;
+  }
+
+  // Delete invitation cards related to this payment
+  await db.collection("invitationCards").deleteMany({ paymentSubmissionId: paymentId });
+
+  // Delete the payment submission
+  await db.collection("paymentSubmissions").deleteOne({ _id: paymentId });
+
+  return payment;
+}

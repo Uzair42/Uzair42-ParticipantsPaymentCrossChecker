@@ -4,7 +4,10 @@ import { publicProcedure, router } from "../_core/trpc";
 import {
   blockParticipant,
   createInvitationCard,
+  deleteParticipant,
+  deletePaymentSubmission,
   getAllAdmins,
+  getAllParticipants,
   getAllPaymentSubmissions,
   getActiveEventSettings,
   getInvitationCardByParticipantId,
@@ -624,6 +627,139 @@ export const adminRouter = router({
         throw new TRPCError({
           code: "INTERNAL_SERVER_ERROR",
           message: "Failed to update participant block status",
+        });
+      }
+    }),
+
+  listParticipants: publicProcedure
+    .input(
+      z.object({
+        limit: z.number().min(1).max(200).default(100),
+        skip: z.number().min(0).default(0),
+      })
+    )
+    .query(async ({ input }) => {
+      try {
+        const participants = await getAllParticipants(input.limit, input.skip);
+
+        const enrichedParticipants = await Promise.all(
+          participants.map(async (participant) => {
+            const user = await getUserById(participant.userId);
+            return {
+              _id: participant._id?.toString(),
+              name: participant.name,
+              email: participant.email,
+              phone: participant.phone,
+              rollNumber: participant.rollNumber,
+              semester: participant.semester,
+              shift: participant.shift,
+              isBlocked: participant.isBlocked,
+              createdAt: participant.createdAt,
+              user: {
+                name: user?.name,
+                email: user?.email,
+              },
+            };
+          })
+        );
+
+        return {
+          success: true,
+          participants: enrichedParticipants,
+          total: enrichedParticipants.length,
+        };
+      } catch (error) {
+        console.error("List participants error:", error);
+        throw new TRPCError({
+          code: "INTERNAL_SERVER_ERROR",
+          message: "Failed to list participants",
+        });
+      }
+    }),
+
+  deleteParticipant: publicProcedure
+    .input(
+      z.object({
+        participantId: z.string(),
+      })
+    )
+    .mutation(async ({ input }) => {
+      try {
+        const participant = await getParticipantById(new ObjectId(input.participantId));
+
+        if (!participant) {
+          throw new TRPCError({
+            code: "NOT_FOUND",
+            message: "Participant not found",
+          });
+        }
+
+        const success = await deleteParticipant(new ObjectId(input.participantId));
+
+        if (!success) {
+          throw new TRPCError({
+            code: "INTERNAL_SERVER_ERROR",
+            message: "Failed to delete participant",
+          });
+        }
+
+        return {
+          success: true,
+          message: `Participant ${participant.name} has been removed along with their records`,
+        };
+      } catch (error) {
+        console.error("Delete participant error:", error);
+        if (error instanceof TRPCError) {
+          throw error;
+        }
+
+        throw new TRPCError({
+          code: "INTERNAL_SERVER_ERROR",
+          message: "Failed to delete participant",
+        });
+      }
+    }),
+
+  deletePayment: publicProcedure
+    .input(
+      z.object({
+        paymentId: z.string(),
+      })
+    )
+    .mutation(async ({ input }) => {
+      try {
+        const payment = await deletePaymentSubmission(new ObjectId(input.paymentId));
+
+        if (!payment) {
+          throw new TRPCError({
+            code: "NOT_FOUND",
+            message: "Payment not found",
+          });
+        }
+
+        // Delete screenshot from cloudinary if it exists and is digital payment
+        if (payment.screenshotCloudinaryKey) {
+          try {
+            await deleteFile(payment.screenshotCloudinaryKey);
+          } catch (deleteError) {
+            console.error("Failed to delete screenshot from cloudinary:", deleteError);
+            // Don't throw - continue with the deletion
+          }
+        }
+
+        return {
+          success: true,
+          message: "Payment submission deleted successfully",
+        };
+      } catch (error) {
+        console.error("Delete payment error:", error);
+        if (error instanceof TRPCError) {
+          throw error;
+        }
+
+        throw new TRPCError({
+          code: "INTERNAL_SERVER_ERROR",
+          message: "Failed to delete payment submission",
         });
       }
     }),

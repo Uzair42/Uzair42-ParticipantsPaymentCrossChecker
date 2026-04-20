@@ -18,9 +18,12 @@ import {
   Save,
   ShieldCheck,
   Sparkles,
+  Trash2,
+  Users,
   XCircle,
 } from "lucide-react";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Drawer, DrawerContent, DrawerDescription, DrawerHeader, DrawerTitle } from "@/components/ui/drawer";
 
 type EventFormState = {
   eventCode: string;
@@ -78,6 +81,7 @@ export default function AdminDashboard() {
   const [filterStatus, setFilterStatus] = useState<"pending" | "approved" | "rejected" | undefined>();
   const [filterPaymentType, setFilterPaymentType] = useState<"all" | "digital" | "cash">("all");
   const [eventForm, setEventForm] = useState<EventFormState>(EMPTY_FORM);
+  const [showParticipantsPanel, setShowParticipantsPanel] = useState(false);
   const paymentsQuery = trpc.admin.listPayments.useQuery(
     {
       limit: 50,
@@ -85,6 +89,13 @@ export default function AdminDashboard() {
       status: filterStatus,
     },
     { enabled: true }
+  );
+  const participantsQuery = trpc.admin.listParticipants.useQuery(
+    {
+      limit: 200,
+      skip: 0,
+    },
+    { enabled: showParticipantsPanel }
   );
   const statsQuery = trpc.admin.getStats.useQuery(undefined, {
     enabled: true,
@@ -97,6 +108,8 @@ export default function AdminDashboard() {
   const refreshCardMutation = trpc.admin.refreshCard.useMutation();
   const rejectMutation = trpc.admin.rejectPayment.useMutation();
   const blockParticipantMutation = trpc.admin.blockParticipant.useMutation();
+  const deleteParticipantMutation = trpc.admin.deleteParticipant.useMutation();
+  const deletePaymentMutation = trpc.admin.deletePayment.useMutation();
 
   useEffect(() => {
     const settings = eventSettingsQuery.data?.settings;
@@ -286,6 +299,42 @@ export default function AdminDashboard() {
     }
   }
 
+  async function handleDeleteParticipant(participantId: string) {
+    setProcessingIds((prev) => new Set(prev).add(participantId));
+    try {
+      await deleteParticipantMutation.mutateAsync({ participantId });
+      toast.success("Participant removed successfully.");
+      await participantsQuery.refetch();
+    } catch (error: any) {
+      toast.error(error?.message || "Failed to delete participant");
+    } finally {
+      setProcessingIds((prev) => {
+        const next = new Set(prev);
+        next.delete(participantId);
+        return next;
+      });
+    }
+  }
+
+  async function handleDeletePayment(paymentId: string) {
+    setProcessingIds((prev) => new Set(prev).add(paymentId));
+    try {
+      await deletePaymentMutation.mutateAsync({ paymentId });
+      toast.success("Payment submission deleted successfully.");
+      setSelectedPaymentId(null);
+      setRejectionReason("");
+      await Promise.all([paymentsQuery.refetch(), statsQuery.refetch()]);
+    } catch (error: any) {
+      toast.error(error?.message || "Failed to delete payment");
+    } finally {
+      setProcessingIds((prev) => {
+        const next = new Set(prev);
+        next.delete(paymentId);
+        return next;
+      });
+    }
+  }
+
   const getStatusIcon = (status: string) => {
     switch (status) {
       case "approved":
@@ -327,7 +376,15 @@ export default function AdminDashboard() {
               <p className="mt-4 max-w-2xl text-base leading-7 text-emerald-50/90">
                 Set the live event details first, then approve payments to mint branded QR invitation cards with downloadable image and PDF output.
               </p>
-              <div className="mt-6">
+              <div className="mt-6 flex gap-2">
+                <Button
+                  variant="secondary"
+                  onClick={() => setShowParticipantsPanel(true)}
+                  className="border border-white/15 bg-white/10 text-white hover:bg-white/20"
+                >
+                  <Users className="mr-2 h-4 w-4" />
+                  Participants
+                </Button>
                 <Button
                   variant="secondary"
                   onClick={handleAdminLogout}
@@ -783,6 +840,24 @@ export default function AdminDashboard() {
                           </>
                         )}
                       </Button>
+
+                      <Button
+                        onClick={() => selectedPayment._id && handleDeletePayment(selectedPayment._id.toString())}
+                        disabled={processingIds.has(selectedPayment._id?.toString() || "")}
+                        className="w-full bg-slate-700 text-white hover:bg-slate-800"
+                      >
+                        {processingIds.has(selectedPayment._id?.toString() || "") ? (
+                          <>
+                            <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                            Deleting...
+                          </>
+                        ) : (
+                          <>
+                            <Trash2 className="mr-2 h-4 w-4" />
+                            Delete Payment Submission
+                          </>
+                        )}
+                      </Button>
                     </div>
 
                     <Button
@@ -809,6 +884,62 @@ export default function AdminDashboard() {
           )}
         </DialogContent>
       </Dialog>
+
+      <Drawer open={showParticipantsPanel} onOpenChange={setShowParticipantsPanel}>
+        <DrawerContent>
+          <DrawerHeader className="border-b">
+            <DrawerTitle>Registered Participants</DrawerTitle>
+            <DrawerDescription>
+              Manage and remove registered participants. {participantsQuery.data?.total} total participants.
+            </DrawerDescription>
+          </DrawerHeader>
+
+          <div className="max-h-[70vh] overflow-y-auto p-4 sm:p-6">
+            {participantsQuery.isLoading ? (
+              <div className="flex items-center justify-center py-12">
+                <Loader2 className="h-6 w-6 animate-spin text-emerald-600 mr-2" />
+                <p className="text-slate-600">Loading participants...</p>
+              </div>
+            ) : participantsQuery.data?.participants && participantsQuery.data.participants.length > 0 ? (
+              <div className="space-y-3">
+                {participantsQuery.data.participants.map((participant) => (
+                  <div key={participant._id} className="flex items-center justify-between rounded-lg border border-slate-200 bg-slate-50 p-4 hover:bg-slate-100">
+                    <div className="flex-1">
+                      <p className="font-semibold text-slate-900">{participant.name}</p>
+                      <p className="text-sm text-slate-600">{participant.email}</p>
+                      <div className="mt-2 flex gap-2">
+                        <Badge className="bg-slate-200 text-slate-800">{participant.rollNumber}</Badge>
+                        <Badge className="bg-slate-200 text-slate-800">{participant.semester}th Sem</Badge>
+                        <Badge className="bg-slate-200 text-slate-800 capitalize">{participant.shift}</Badge>
+                        {participant.isBlocked && (
+                          <Badge className="bg-red-100 text-red-800">🚫 Blocked</Badge>
+                        )}
+                      </div>
+                    </div>
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      onClick={() => handleDeleteParticipant(participant._id!)}
+                      disabled={processingIds.has(participant._id!)}
+                      className="ml-2 text-red-600 hover:bg-red-50 hover:text-red-700"
+                    >
+                      {processingIds.has(participant._id!) ? (
+                        <Loader2 className="h-4 w-4 animate-spin" />
+                      ) : (
+                        <Trash2 className="h-4 w-4" />
+                      )}
+                    </Button>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <div className="py-12 text-center text-slate-500">
+                No participants found.
+              </div>
+            )}
+          </div>
+        </DrawerContent>
+      </Drawer>
     </div>
   );
 }
