@@ -462,7 +462,7 @@ export default function SubmitPayment() {
                                 <SelectItem value="CR-4">CR - 4th Semester</SelectItem>
                                 <SelectItem value="CR-6">CR - 6th Semester</SelectItem>
                                 <SelectItem value="CR-8">CR - 8th Semester</SelectItem>
-                                <SelectItem value="CR-8">CR - ADP Semester</SelectItem>
+                                <SelectItem value="CR-ADP">CR - ADP Semester</SelectItem>
                               </div>
                               <div className="py-1">
                                 <p className="px-2 py-1.5 text-xs font-semibold text-gray-500 uppercase">Grade Representative</p>
@@ -470,11 +470,11 @@ export default function SubmitPayment() {
                                 <SelectItem value="GR-4">GR - 4th Semester</SelectItem>
                                 <SelectItem value="GR-6">GR - 6th Semester</SelectItem>
                                 <SelectItem value="GR-8">GR - 8th Semester</SelectItem>
-                                <SelectItem value="GR-8">GR - ADP Semester</SelectItem>
+                                <SelectItem value="GR-ADP">GR - ADP Semester</SelectItem>
                               </div>
                               <div className="py-1">
                                 <p className="px-2 py-1.5 text-xs font-semibold text-gray-500 uppercase">Other</p>
-                                <SelectItem value="ADP">Party Organizer</SelectItem>
+                                <SelectItem value="ADP">Party Organizer Group</SelectItem>
                               </div>
                             </SelectContent>
                           </Select>

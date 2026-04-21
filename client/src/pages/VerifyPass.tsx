@@ -405,7 +405,7 @@ export default function VerifyPass() {
         ) : null}
 
         {result ? (
-          <Card className="bg-emerald-200 border-0 shadow-xl">
+          <Card className="bg-[#a1bab5] border-0 shadow-xl">
             <CardHeader>
               <CardTitle className="animate-bounce flex text-4xl text items-center gap-3 text-slate-900">
                 {result.valid ? (
