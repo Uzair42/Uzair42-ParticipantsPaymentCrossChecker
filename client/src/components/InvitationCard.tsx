@@ -116,13 +116,20 @@ export function InvitationCard({
 
     await ensureCardAssetsReady(cardRef.current);
 
-    const pixelRatio = Math.min(Math.max(window.devicePixelRatio || 1, 2), 3);
+    // Capture card with its actual rendered dimensions
+    const cardWidth = cardRef.current.offsetWidth;
+    const cardHeight = cardRef.current.offsetHeight;
+
+    // Use consistent pixel ratio for better quality
+    const pixelRatio = Math.min(Math.max(window.devicePixelRatio || 1, 2), 4);
 
     return toPng(cardRef.current, {
       cacheBust: true,
       pixelRatio,
-      backgroundColor: "#efe9da",
+      backgroundColor: "#1a1a1a",
       skipFonts: false,
+      width: cardWidth,
+      height: cardHeight,
     });
   };
 
@@ -131,6 +138,7 @@ export function InvitationCard({
       setExporting("pdf");
       const imageDataUrl = await buildCardImage();
 
+      // Use A4 landscape for better 16:9 aspect ratio compatibility
       const pdf = new jsPDF({
         orientation: "landscape",
         unit: "mm",
@@ -141,6 +149,8 @@ export function InvitationCard({
       const pageWidth = pdf.internal.pageSize.getWidth();
       const pageHeight = pdf.internal.pageSize.getHeight();
       const imageProps = pdf.getImageProperties(imageDataUrl);
+      
+      // Calculate ratio to maintain 16:9 aspect ratio
       const ratio = Math.min(pageWidth / imageProps.width, pageHeight / imageProps.height);
       const renderWidth = imageProps.width * ratio;
       const renderHeight = imageProps.height * ratio;
@@ -174,148 +184,135 @@ export function InvitationCard({
 
   return (
     <div className="w-full space-y-6">
-      <div className="flex justify-center">
+      {/* Mobile: Horizontal scrollable, Desktop: Centered with max-width */}
+      <div className="flex justify-center overflow-x-auto md:overflow-x-visible md:px-0">
         <div
-          ref={cardRef}
-          className="w-full max-w-4xl overflow-hidden rounded-[28px] border border-amber-950/10 bg-[#efe9da] shadow-[0_30px_80px_rgba(32,24,8,0.18)]"
+          className="w-screen md:w-full md:max-w-5xl aspect-video flex-shrink-0 md:flex-shrink"
         >
-          <div className="grid lg:grid-cols-[1.55fr_0.95fr]">
-            <section className="relative overflow-hidden bg-[radial-gradient(circle_at_top_left,_rgba(255,255,255,0.28),_transparent_28%),linear-gradient(135deg,#12372a_0%,#1e5b44_45%,#d97706_100%)] p-8 text-white sm:p-10">
-              <div className="absolute inset-0 bg-[linear-gradient(120deg,transparent_0%,rgba(255,255,255,0.08)_50%,transparent_100%)]" />
-              <div className="relative">
-                <div className="mb-8 flex items-start justify-between gap-6">
+          <div
+            ref={cardRef}
+            className="w-full h-full overflow-hidden rounded-3xl border-2 border-yellow-500 shadow-2xl relative"
+            style={{
+              background: "linear-gradient(135deg, #1a1a1a 0%, #0f0f0f 50%, #1a1a1a 100%)",
+            }}
+          >
+          {/* Gradient Overlay - Green & Brown */}
+          <div className="absolute inset-0 opacity-20 pointer-events-none" style={{
+            background: "linear-gradient(135deg, #12372a 0%, #1e5b44 45%, #d97706 100%)"
+          }}></div>
+
+          {/* Decorative Corner Elements */}
+          <div className="absolute top-0 left-0 w-12 h-12 border-t-2 border-l-2 border-yellow-500 rounded-br-2xl z-10"></div>
+          <div className="absolute top-0 right-0 w-12 h-12 border-t-2 border-r-2 border-yellow-500 rounded-bl-2xl z-10"></div>
+          <div className="absolute bottom-0 left-0 w-12 h-12 border-b-2 border-l-2 border-yellow-500 rounded-tr-2xl z-10"></div>
+          <div className="absolute bottom-0 right-0 w-12 h-12 border-b-2 border-r-2 border-yellow-500 rounded-tl-2xl z-10"></div>
+
+          {/* Elegant Gold Line Decorations */}
+          <div className="absolute top-8 left-8 w-16 h-0.5 bg-gradient-to-r from-yellow-500 to-transparent z-10"></div>
+          <div className="absolute top-8 right-8 w-16 h-0.5 bg-gradient-to-l from-yellow-500 to-transparent z-10"></div>
+          <div className="absolute bottom-8 left-8 w-16 h-0.5 bg-gradient-to-r from-yellow-500 to-transparent z-10"></div>
+          <div className="absolute bottom-8 right-8 w-16 h-0.5 bg-gradient-to-l from-yellow-500 to-transparent z-10"></div>
+
+          {/* Desktop Layout - Only Desktop View */}
+          <div className="h-full flex flex-col relative z-20">
+            {/* Header with Event Title */}
+            <div className="flex-shrink-0 pt-3 md:pt-6 px-4 md:px-8 text-center text-white border-b border-yellow-500/30">
+              <p className="text-[9px] md:text-xs uppercase tracking-widest text-yellow-400 mb-1 md:mb-2">Invitation</p>
+              <h1 className="text-lg md:text-2xl font-black uppercase tracking-wide mb-1 line-clamp-2">{eventTitle}</h1>
+              {eventSubtitle && <p className="text-[8px] md:text-xs text-gray-300 mb-2 md:mb-3 line-clamp-1">{eventSubtitle}</p>}
+            </div>
+
+            {/* Main Content - 2 Column */}
+            <div className="flex-1 flex overflow-hidden">
+              {/* Left Section - Participant Info */}
+              <div className="flex-1 px-3 md:px-8 py-3 md:py-6 flex flex-col justify-center border-r border-yellow-500/20">
+                <div className="space-y-2 md:space-y-4">
+                  {/* Participant Name */}
                   <div>
-                    <p className="mb-3 inline-flex items-center rounded-full border border-white/25 bg-white/10 px-3 py-1 text-xs font-semibold uppercase tracking-[0.28em]">
-                      Verified Entry Pass
-                    </p>
-                    <h1 className="max-w-xl text-4xl font-black uppercase tracking-[0.08em] sm:text-5xl">
-                      {eventTitle}
-                    </h1>
-                    {eventSubtitle ? (
-                      <p className="mt-3 max-w-xl text-sm text-emerald-50/85 sm:text-base">{eventSubtitle}</p>
-                    ) : null}
+                    <p className="text-[8px] md:text-xs uppercase tracking-widest text-yellow-400">Participant</p>
+                    <h2 className="text-xl md:text-3xl font-black uppercase text-white mt-0.5 md:mt-1 truncate">{participantName}</h2>
+                    <p className="text-[7px] md:text-xs text-gray-300 mt-0.5 md:mt-1 truncate">{participantEmail}</p>
                   </div>
-                  <div className="rounded-2xl border border-white/20 bg-black/15 px-4 py-3 text-right backdrop-blur">
-                    <p className="text-[11px] uppercase tracking-[0.22em] text-amber-100/80">Event Code</p>
-                    <p className="mt-1 text-lg font-black tracking-[0.18em]">{eventCode}</p>
-                  </div>
-                </div>
 
-                <div className="grid gap-4 sm:grid-cols-3">
-                  <div className="rounded-2xl border border-white/15 bg-white/10 p-4 backdrop-blur">
-                    <div className="mb-2 flex items-center gap-2 text-amber-100">
-                      <CalendarDays className="h-4 w-4" />
-                      <span className="text-xs uppercase tracking-[0.18em]">Date</span>
-                    </div>
-                    <p className="text-sm font-semibold leading-6">{formatDateOnly(eventDate)}</p>
-                  </div>
-                  <div className="rounded-2xl border border-white/15 bg-white/10 p-4 backdrop-blur">
-                    <div className="mb-2 flex items-center gap-2 text-amber-100">
-                      <Clock3 className="h-4 w-4" />
-                      <span className="text-xs uppercase tracking-[0.18em]">Time</span>
-                    </div>
-                    <p className="text-sm font-semibold leading-6">{formatDateTime(eventTime)}</p>
-                  </div>
-                  <div className="rounded-2xl border border-white/15 bg-white/10 p-4 backdrop-blur">
-                    <div className="mb-2 flex items-center gap-2 text-amber-100">
-                      <MapPin className="h-4 w-4" />
-                      <span className="text-xs uppercase tracking-[0.18em]">Venue</span>
-                    </div>
-                    <p className="text-sm font-semibold leading-6">{venue}</p>
-                  </div>
-                </div>
-
-                <div className="mt-8 rounded-[24px] border border-white/15 bg-[#f7f1e3] p-6 text-slate-900 shadow-inner">
-                  <div className="flex flex-wrap items-start justify-between gap-4 border-b border-slate-300 pb-5">
+                  {/* Details Grid */}
+                  <div className="grid grid-cols-2 gap-2 md:gap-4 pt-1 md:pt-2 border-t border-yellow-500/20">
                     <div>
-                      <p className="text-xs font-bold uppercase tracking-[0.24em] text-emerald-800">Participant</p>
-                      <h2 className="mt-2 text-3xl font-black uppercase tracking-[0.06em] text-slate-950">
-                        {participantName}
-                      </h2>
-                      <p className="mt-2 text-sm text-slate-600">{participantEmail}</p>
-                    </div>
-                    <div className="rounded-2xl border border-dashed border-amber-600 bg-amber-50 px-4 py-3">
-                      <p className="text-[11px] font-bold uppercase tracking-[0.22em] text-amber-700">Ticket Id</p>
-                      <p className="mt-1 font-mono text-sm font-semibold text-slate-900">{rollNumber}</p>
-                    </div>
-                  </div>
-
-                  <div className="mt-5 grid gap-4 sm:grid-cols-3">
-                    <div>
-                      <p className="text-[11px] font-bold uppercase tracking-[0.22em] text-slate-500">Roll Number</p>
-                      <p className="mt-1 text-base font-semibold">{rollNumber}</p>
+                      <p className="text-[7px] md:text-[10px] uppercase tracking-widest text-yellow-400">Roll No.</p>
+                      <p className="text-xs md:text-sm font-bold text-white mt-0.5 md:mt-1">{rollNumber}</p>
                     </div>
                     <div>
-                      <p className="text-[11px] font-bold uppercase tracking-[0.22em] text-slate-500">Semester</p>
-                      <p className="mt-1 text-base font-semibold">{semester}</p>
-                    </div>
-                    <div>
-                      <p className="text-[11px] font-bold uppercase tracking-[0.22em] text-slate-500">Shift</p>
-                      <p className="mt-1 text-base font-semibold capitalize">{shift}</p>
+                      <p className="text-[7px] md:text-[10px] uppercase tracking-widest text-yellow-400">Semester</p>
+                      <p className="text-xs md:text-sm font-bold text-white mt-0.5 md:mt-1">{semester}</p>
                     </div>
                   </div>
-                </div>
-                
-              </div>
-              
-            </section>
 
-            <aside className="flex flex-col justify-between bg-[#fcfaf4] p-8 text-slate-900 sm:p-10">
-              <div>
-                <div className="rounded-[26px] border border-slate-200 bg-white p-5 shadow-sm">
-                  <div className="flex items-center justify-between">
-                    <div>
-                      <p className="text-[11px] font-bold uppercase tracking-[0.24em] text-slate-500">Gate QR</p>
-                      <p className="mt-1 text-sm text-slate-600">Scan for verification</p>
-                    </div>
-                    <ShieldCheck className="h-6 w-6 text-emerald-700" />
+                  {/* Shift */}
+                  <div>
+                    <p className="text-[7px] md:text-[10px] uppercase tracking-widest text-yellow-400">Shift</p>
+                    <p className="text-xs md:text-sm font-bold text-white mt-0.5 md:mt-1 capitalize">{shift}</p>
                   </div>
-                  <div className="mt-5 flex justify-center rounded-2xl border border-slate-200 bg-[#faf7ef] p-5">
-                    <div className="rounded-[22px] border border-slate-200 bg-white p-4 shadow-sm">
-                      <QRCodeSVG
-                        value={qrCodeValue}
-                        size={220}
-                        level="H"
-                        includeMargin
-                        fgColor="#179406"
-                        bgColor="#efeee2d7"
-                      />
-                    </div>
-                  </div>
-                  <p className="mt-3 text-center text-xs leading-5 text-slate-500">
-                    Keep the QR unobstructed and at full brightness when showing this pass.
-                  </p>
-                </div>
-
-                <div className="mt-6 space-y-4">
-                  <div className="rounded-2xl border border-slate-200 bg-white p-4">
-                    <div className="mb-2 flex items-center gap-2 text-emerald-800">
-                      <Ticket className="h-4 w-4" />
-                      <p className="text-[11px] font-bold uppercase tracking-[0.22em] text-slate-500">Valid Until</p>
-                    </div>
-                    <p className="text-sm font-semibold text-slate-900">{formatDateTime(expiresAt)}</p>
-                  </div>
-
-                  {instructions ? (
-                    <div className="rounded-2xl border border-slate-200 bg-white p-4">
-                      <p className="text-[11px] font-bold uppercase tracking-[0.22em] text-slate-500">Instructions</p>
-                      <p className="mt-2 text-sm leading-6 text-slate-700">{instructions}</p>
-                    </div>
-                  ) : null}
-
-                  {contactInfo ? (
-                    <div className="rounded-2xl border border-slate-200 bg-white p-4">
-                      <p className="text-[11px] font-bold uppercase tracking-[0.22em] text-slate-500">Contact</p>
-                      <p className="mt-2 text-sm leading-6 text-slate-700">{contactInfo}</p>
-                    </div>
-                  ) : null}
                 </div>
               </div>
 
-              <div className="mt-6 rounded-2xl bg-slate-950 px-4 py-4 text-sm text-slate-100">
-                Present this pass at entry before the expiry time. Screenshots and PDF copies are both accepted if the QR remains clear.
+              {/* Right Section - QR Code */}
+              <div className="w-40 md:w-56 px-3 md:px-6 py-3 md:py-6 flex flex-col items-center justify-center border-l border-yellow-500/20">
+                {/* Scan Label */}
+                <div className="text-center mb-2 md:mb-4">
+                  <ShieldCheck className="h-4 md:h-6 w-4 md:w-6 text-yellow-500 mx-auto mb-1 md:mb-2" />
+                  <p className="text-[7px] md:text-xs uppercase tracking-widest text-yellow-400">Scan Code</p>
+                </div>
+
+                {/* QR Code */}
+                <div className="bg-white p-2 md:p-3 rounded border border-yellow-500/50">
+                  <QRCodeSVG
+                    value={qrCodeValue}
+                    size={80}
+                    level="H"
+                    includeMargin
+                    fgColor="#45796"
+                    bgColor="#ffffff"
+                    className="md:hidden"
+                  />
+                  <QRCodeSVG
+                    value={qrCodeValue}
+                    size={120}
+                    level="H"
+                    includeMargin
+                    fgColor="#178406"
+                    bgColor="#ffffff"
+                    className="hidden md:block"
+                  />
+                </div>
+
+                {/* Event Code */}
+                <div className="text-center mt-2 md:mt-4 pt-2 md:pt-4 border-t border-yellow-500/20 w-full">
+                  <p className="text-[7px] md:text-[10px] uppercase tracking-widest text-yellow-400 mb-0.5 md:mb-1">Event Code</p>
+                  <p className="text-xs md:text-sm font-black text-yellow-400 line-clamp-1">{eventCode}</p>
+                </div>
               </div>
-            </aside>
+            </div>
+
+            {/* Footer */}
+            <div className="flex-shrink-0 px-8 py-3 border-t border-yellow-500/30 text-white flex justify-between items-center text-xs">
+              <div className="flex items-center gap-6">
+                <div className="flex items-center gap-2">
+                  <CalendarDays className="h-3.5 w-3.5 text-yellow-500" />
+                  <span>{formatDateOnly(eventDate)}</span>
+                </div>
+                <div className="flex items-center gap-2">
+                  <Clock3 className="h-3.5 w-3.5 text-yellow-500" />
+                  <span>{formatDateTime(eventTime)}</span>
+                </div>
+                <div className="flex items-center gap-2">
+                  <MapPin className="h-3.5 w-3.5 text-yellow-500" />
+                  <span>{venue}</span>
+                </div>
+              </div>
+              <div className="text-yellow-400 font-semibold">
+                Valid: {formatDateTime(expiresAt)}
+              </div>
+            </div>
+          </div>
           </div>
         </div>
       </div>
