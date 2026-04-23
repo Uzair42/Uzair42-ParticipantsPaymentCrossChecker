@@ -16,7 +16,7 @@ import { nanoid } from "nanoid";
 const SEMESTERS = z.enum(["2", "4", "6", "8", "ADP"]);
 const SHIFTS = z.enum(["morning", "evening"]);
 const ADMIN_EMAIL = "murraycollege@gmail.com";
-const ADMIN_PASSWORD = "Party2026GMCIT_Honey";
+const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || "Party2026GMCIT_Honey";
 const ADMIN_OPEN_ID = "admin_murray_college";
 const ADMIN_NAME = "Murray College Admin";
 

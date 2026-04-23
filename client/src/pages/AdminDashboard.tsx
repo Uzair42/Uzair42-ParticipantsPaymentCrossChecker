@@ -8,6 +8,7 @@ import { toast } from "sonner";
 import { trpc } from "@/lib/trpc";
 import { clearAdminSession } from "@/lib/admin-session";
 import {
+  ArrowLeft,
   CalendarDays,
   CheckCircle2,
   Clock,
@@ -15,7 +16,7 @@ import {
   Loader2,
   LogOut,
   MapPin,
-  Palette,
+  RefreshCw,
   Save,
   ShieldCheck,
   Sparkles,
@@ -24,8 +25,6 @@ import {
   XCircle,
 } from "lucide-react";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { Drawer, DrawerContent, DrawerDescription, DrawerHeader, DrawerTitle } from "@/components/ui/drawer";
-import { CardCustomizer } from "@/components/CardCustomizer";
 import { ParticipantsPanel } from "@/components/ParticipantsPanel";
 
 type EventFormState = {
@@ -85,7 +84,6 @@ export default function AdminDashboard() {
   const [filterPaymentType, setFilterPaymentType] = useState<"all" | "digital" | "cash">("all");
   const [eventForm, setEventForm] = useState<EventFormState>(EMPTY_FORM);
   const [showParticipantsPanel, setShowParticipantsPanel] = useState(false);
-  const [showCardCustomizer, setShowCardCustomizer] = useState(false);
   const paymentsQuery = trpc.admin.listPayments.useQuery(
     {
       limit: 50,
@@ -99,8 +97,9 @@ export default function AdminDashboard() {
       limit: 200,
       skip: 0,
     },
-    { enabled: showParticipantsPanel }
+    { enabled: true }
   );
+  const refreshAllCardsMutation = trpc.admin.refreshAllApprovedCards.useMutation();
   const statsQuery = trpc.admin.getStats.useQuery(undefined, {
     enabled: true,
   });
@@ -115,6 +114,7 @@ export default function AdminDashboard() {
   const deleteParticipantMutation = trpc.admin.deleteParticipant.useMutation();
   const editParticipantMutation = trpc.admin.editParticipant.useMutation();
   const deletePaymentMutation = trpc.admin.deletePayment.useMutation();
+  const sendMessageMutation = trpc.admin.sendPersonalizedMessage.useMutation();
 
   useEffect(() => {
     const settings = eventSettingsQuery.data?.settings;
@@ -359,6 +359,39 @@ export default function AdminDashboard() {
     }
   }
 
+  async function handleRefreshCardFromPanel(paymentId: string) {
+    setProcessingIds((prev) => new Set(prev).add(paymentId));
+    try {
+      await refreshCardMutation.mutateAsync({ paymentId });
+      toast.success("Invitation card updated.");
+      await Promise.all([paymentsQuery.refetch(), participantsQuery.refetch(), statsQuery.refetch()]);
+    } catch (error: any) {
+      toast.error(error?.message || "Failed to update card");
+    } finally {
+      setProcessingIds((prev) => {
+        const next = new Set(prev);
+        next.delete(paymentId);
+        return next;
+      });
+    }
+  }
+
+  async function handleSendMessage(participantId: string, subject: string, message: string) {
+    setProcessingIds((prev) => new Set(prev).add(participantId));
+    try {
+      await sendMessageMutation.mutateAsync({ participantId, subject, message });
+      toast.success("Message sent successfully!");
+    } catch (error: any) {
+      toast.error(error?.message || "Failed to send message");
+    } finally {
+      setProcessingIds((prev) => {
+        const next = new Set(prev);
+        next.delete(participantId);
+        return next;
+      });
+    }
+  }
+
   const getStatusIcon = (status: string) => {
     switch (status) {
       case "approved":
@@ -385,6 +418,75 @@ export default function AdminDashboard() {
     }
   };
 
+  /* ═══════════════════════════════════════════════════════════════════════
+     FULL-SCREEN PARTICIPANTS VIEW
+     ═══════════════════════════════════════════════════════════════════════ */
+  if (showParticipantsPanel) {
+    return (
+      <div className="min-h-screen bg-[radial-gradient(circle_at_top,#ecfdf5_0%,transparent_30%),linear-gradient(180deg,#f0fdf4_0%,#f8fafc_40%,#f5efe2_100%)]">
+        {/* Sticky Header */}
+        <header className="sticky top-0 z-50 border-b border-slate-200/80 bg-white/80 backdrop-blur-xl shadow-sm">
+          <div className="mx-auto max-w-7xl flex items-center justify-between px-4 sm:px-6 py-4">
+            <div className="flex items-center gap-4">
+              <Button
+                variant="ghost"
+                onClick={() => setShowParticipantsPanel(false)}
+                className="h-10 w-10 p-0 rounded-xl hover:bg-emerald-50 text-slate-600 hover:text-emerald-800"
+              >
+                <ArrowLeft className="h-5 w-5" />
+              </Button>
+              <div>
+                <h1 className="text-xl font-bold text-slate-900 flex items-center gap-2">
+                  <Users className="h-5 w-5 text-emerald-600" />
+                  Participants
+                </h1>
+                <p className="text-sm text-slate-500">
+                  {participantsQuery.data?.total ?? 0} registered participants
+                </p>
+              </div>
+            </div>
+            <div className="flex items-center gap-2">
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => participantsQuery.refetch()}
+                disabled={participantsQuery.isRefetching}
+                className="border-emerald-200 text-emerald-700 hover:bg-emerald-50"
+              >
+                <RefreshCw className={`h-4 w-4 mr-1.5 ${participantsQuery.isRefetching ? "animate-spin" : ""}`} />
+                Refresh
+              </Button>
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => setShowParticipantsPanel(false)}
+                className="text-slate-600 hover:text-slate-800"
+              >
+                Back to Dashboard
+              </Button>
+            </div>
+          </div>
+        </header>
+
+        {/* Main Content */}
+        <main className="mx-auto max-w-7xl px-4 sm:px-6 py-6">
+          <ParticipantsPanel
+            participants={participantsQuery.data?.participants || []}
+            isLoading={participantsQuery.isLoading}
+            onDelete={handleDeleteParticipant}
+            onEdit={handleEditParticipant}
+            onRefreshCard={handleRefreshCardFromPanel}
+            onSendMessage={handleSendMessage}
+            processingIds={processingIds}
+          />
+        </main>
+      </div>
+    );
+  }
+
+  /* ═══════════════════════════════════════════════════════════════════════
+     MAIN ADMIN DASHBOARD
+     ═══════════════════════════════════════════════════════════════════════ */
   return (
     <div className="min-h-screen bg-[radial-gradient(circle_at_top,#fef3c7_0%,transparent_26%),linear-gradient(180deg,#f5efe2_0%,#f8fafc_38%,#ecfdf5_100%)] px-4 py-10">
       <div className="mx-auto max-w-7xl space-y-8">
@@ -403,20 +505,38 @@ export default function AdminDashboard() {
               <div className="mt-6 flex gap-2 flex-wrap">
                 <Button
                   variant="secondary"
-                  onClick={() => setShowCardCustomizer(true)}
-                  className="border border-white/15 bg-white/10 text-white hover:bg-white/20"
-                >
-                  <Palette className="mr-2 h-4 w-4" />
-                  Card Design
-                </Button>
-                <Button
-                  variant="secondary"
                   onClick={() => setShowParticipantsPanel(true)}
                   className="border border-white/15 bg-white/10 text-white hover:bg-white/20"
                 >
                   <Users className="mr-2 h-4 w-4" />
                   Participants
                 </Button>
+
+                <Button
+                  variant="secondary"
+                  onClick={async () => {
+                    try {
+                      const result = await refreshAllCardsMutation.mutateAsync();
+                      if (result.failed > 0) {
+                        toast.warning(result.message);
+                      } else {
+                        toast.success(result.message);
+                      }
+                    } catch {
+                      toast.error("Failed to refresh cards");
+                    }
+                  }}
+                  disabled={refreshAllCardsMutation.isPending}
+                  className="border border-white/15 bg-white/10 text-white hover:bg-white/20"
+                >
+                  {refreshAllCardsMutation.isPending ? (
+                    <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                  ) : (
+                    <RefreshCw className="mr-2 h-4 w-4" />
+                  )}
+                  {refreshAllCardsMutation.isPending ? "Updating..." : "Refresh All Cards"}
+                </Button>
+
                 <Button
                   variant="secondary"
                   onClick={handleAdminLogout}
@@ -916,49 +1036,6 @@ export default function AdminDashboard() {
           )}
         </DialogContent>
       </Dialog>
-
-      <Drawer open={showParticipantsPanel} onOpenChange={setShowParticipantsPanel}>
-        <DrawerContent>
-          <DrawerHeader className="border-b">
-            <DrawerTitle>Registered Participants</DrawerTitle>
-            <DrawerDescription>
-              Manage participant information and delete records. {participantsQuery.data?.total} total participants.
-            </DrawerDescription>
-          </DrawerHeader>
-
-          <div className="p-4 sm:p-6">
-            <ParticipantsPanel
-              participants={participantsQuery.data?.participants || []}
-              isLoading={participantsQuery.isLoading}
-              onDelete={handleDeleteParticipant}
-              onEdit={handleEditParticipant}
-              processingIds={processingIds}
-            />
-          </div>
-        </DrawerContent>
-      </Drawer>
-
-      {/* Card Customizer Drawer */}
-      <Drawer open={showCardCustomizer} onOpenChange={setShowCardCustomizer}>
-        <DrawerContent>
-          <DrawerHeader className="border-b">
-            <DrawerTitle>Card Design Customization</DrawerTitle>
-            <DrawerDescription>
-              Choose a template or customize your invitation card design
-            </DrawerDescription>
-          </DrawerHeader>
-
-          <div className="max-h-[70vh] overflow-y-auto p-4 sm:p-6">
-            <CardCustomizer
-              currentCustomization={currentSettings?.customization}
-              onSave={() => {
-                eventSettingsQuery.refetch();
-                setShowCardCustomizer(false);
-              }}
-            />
-          </div>
-        </DrawerContent>
-      </Drawer>
     </div>
   );
 }

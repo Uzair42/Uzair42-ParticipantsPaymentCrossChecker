@@ -381,6 +381,90 @@ export async function sendAdminNotificationEmail(
 }
 
 /**
+ * Send a personalized message from admin to a participant
+ */
+export async function sendPersonalizedEmail(
+  participantEmail: string,
+  participantName: string,
+  subject: string,
+  message: string
+): Promise<void> {
+  const html = `
+    <!DOCTYPE html>
+    <html>
+    <head>
+      <meta charset="UTF-8">
+      <style>
+        body {
+          font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+          line-height: 1.6;
+          color: #333;
+        }
+        .container {
+          max-width: 600px;
+          margin: 0 auto;
+          padding: 20px;
+        }
+        .header {
+          background: linear-gradient(135deg, #0f3b2e 0%, #1d5c45 60%, #d97706 100%);
+          color: white;
+          padding: 30px;
+          border-radius: 8px 8px 0 0;
+          text-align: center;
+        }
+        .content {
+          background: #f9fafb;
+          padding: 30px;
+          border-radius: 0 0 8px 8px;
+        }
+        .message-box {
+          background: white;
+          border-left: 4px solid #0f3b2e;
+          padding: 20px;
+          margin: 20px 0;
+          border-radius: 4px;
+          white-space: pre-wrap;
+        }
+        .footer {
+          text-align: center;
+          font-size: 12px;
+          color: #6B7280;
+          margin-top: 20px;
+        }
+      </style>
+    </head>
+    <body>
+      <div class="container">
+        <div class="header">
+          <h1>Message from Event Admin</h1>
+        </div>
+        <div class="content">
+          <p>Dear ${escapeHtml(participantName)},</p>
+          
+          <div class="message-box">
+            ${escapeHtml(message)}
+          </div>
+          
+          <p>If you have any questions, please contact the event support team.</p>
+          
+          <p>Best regards,<br>Event Management Team</p>
+        </div>
+        <div class="footer">
+          <p>Murray College Pass Desk • Bicho Gang 7.0</p>
+        </div>
+      </div>
+    </body>
+    </html>
+  `;
+
+  await sendEmail({
+    to: participantEmail,
+    subject: subject,
+    html,
+  });
+}
+
+/**
  * Escape HTML special characters
  */
 function escapeHtml(text: string): string {
@@ -393,3 +477,4 @@ function escapeHtml(text: string): string {
   };
   return text.replace(/[&<>"']/g, (char) => map[char]);
 }
+

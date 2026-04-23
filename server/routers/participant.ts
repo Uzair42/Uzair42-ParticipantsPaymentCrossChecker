@@ -5,10 +5,14 @@ import {
   getInvitationCardByParticipantId,
   getInvitationCardByQrCodeData,
   getInvitationCardByQrToken,
+  getMessagesByParticipantId,
   getParticipantById,
   getParticipantsByRollNumber,
   getLatestPaymentSubmissionsByParticipantIds,
   getPaymentSubmissionByParticipantId,
+  markAllMessagesAsRead,
+  getActiveEventSettings,
+  updateParticipant,
   Participant,
 } from "../mongodb";
 import { uploadFile, validateFile } from "../cloudinary";
@@ -60,6 +64,20 @@ async function getDuplicateRollNumberReview(participant: Participant) {
 }
 
 export const participantRouter = router({
+  pingActivity: publicProcedure
+    .input(z.object({ participantId: z.string().min(1) }))
+    .mutation(async ({ input }) => {
+      try {
+        await updateParticipant(new ObjectId(input.participantId), {
+          lastActiveAt: new Date(),
+        });
+        return { success: true };
+      } catch (error) {
+        console.error("Ping activity error:", error);
+        return { success: false };
+      }
+    }),
+
   getProfile: publicProcedure
     .input(z.object({ participantId: z.string().min(1, "Participant ID is required") }))
     .query(async ({ input }) => {
@@ -280,14 +298,43 @@ export const participantRouter = router({
         const isExpired = Number.isNaN(expiresAt.getTime()) ? false : expiresAt.getTime() < now.getTime();
         const isApproved = payment?.status === "approved";
 
+        let valid = Boolean(isApproved && !isExpired);
+        let reason = !isApproved
+          ? "This QR code belongs to a participant who is no longer approved."
+          : isExpired
+            ? "This QR code exists but the card has expired."
+            : "Approved invitation card verified successfully.";
+
+        // Check if event settings have changed
+        const activeEvent = await getActiveEventSettings();
+        if (activeEvent && valid) {
+          const hasSettingsChanged =
+            card.eventTitle !== activeEvent.eventTitle ||
+            card.eventSubtitle !== activeEvent.eventSubtitle ||
+            card.eventDate !== activeEvent.eventDate ||
+            card.eventTime !== activeEvent.eventTime ||
+            card.venue !== activeEvent.venue;
+
+          if (hasSettingsChanged) {
+            valid = false;
+            reason = "Update your card. The event settings have been updated.";
+          }
+        }
+
+        // Check if personal info matches
+        if (parsedPayload && participant && valid) {
+          const isNameMatch = !parsedPayload.participantName || parsedPayload.participantName === participant.name;
+          const isRollMatch = !parsedPayload.rollNumber || parsedPayload.rollNumber === participant.rollNumber;
+          if (!isNameMatch || !isRollMatch) {
+            valid = false;
+            reason = "Invalid card. Personal information does not match.";
+          }
+        }
+
         return {
           success: true,
-          valid: Boolean(isApproved && !isExpired),
-          reason: !isApproved
-            ? "This QR code belongs to a participant who is no longer approved."
-            : isExpired
-              ? "This QR code exists but the card has expired."
-              : "Approved invitation card verified successfully.",
+          valid,
+          reason,
           details: {
             participantName: participant?.name || parsedPayload?.participantName || "Unknown",
             rollNumber: participant?.rollNumber || parsedPayload?.rollNumber || "Unknown",
@@ -343,6 +390,39 @@ export const participantRouter = router({
       } catch (error) {
         console.error("Download card error:", error);
         throw new Error("Failed to download card");
+      }
+    }),
+
+  getMessages: publicProcedure
+    .input(z.object({ participantId: z.string().min(1, "Participant ID is required") }))
+    .query(async ({ input }) => {
+      try {
+        const participant = await requireParticipant(input.participantId);
+        const messages = await getMessagesByParticipantId(participant._id!);
+
+        return messages.map((msg) => ({
+          _id: msg._id?.toString(),
+          subject: msg.subject,
+          message: msg.message,
+          isRead: msg.isRead,
+          createdAt: msg.createdAt,
+        }));
+      } catch (error) {
+        console.error("Get messages error:", error);
+        throw new Error("Failed to get messages");
+      }
+    }),
+
+  markMessagesRead: publicProcedure
+    .input(z.object({ participantId: z.string().min(1, "Participant ID is required") }))
+    .mutation(async ({ input }) => {
+      try {
+        const participant = await requireParticipant(input.participantId);
+        const count = await markAllMessagesAsRead(participant._id!);
+        return { success: true, markedCount: count };
+      } catch (error) {
+        console.error("Mark messages read error:", error);
+        throw new Error("Failed to mark messages as read");
       }
     }),
 });

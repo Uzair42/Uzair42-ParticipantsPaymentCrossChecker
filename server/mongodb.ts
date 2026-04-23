@@ -57,6 +57,10 @@ async function createIndexes(db: Db): Promise<void> {
     await db.collection("invitationCards").createIndex({ qrToken: 1 }, { unique: true, sparse: true });
     await db.collection("eventSettings").createIndex({ key: 1 }, { unique: true });
 
+    // AdminMessages collection indexes
+    await db.collection("adminMessages").createIndex({ participantId: 1, createdAt: -1 });
+    await db.collection("adminMessages").createIndex({ isRead: 1 });
+
     console.log("[MongoDB] Indexes created successfully");
   } catch (error) {
     console.error("[MongoDB] Index creation failed:", error);
@@ -98,6 +102,7 @@ export interface Participant {
   semester: "2" | "4" | "6" | "8" | "ADP";
   shift: "morning" | "evening";
   isBlocked?: boolean;
+  lastActiveAt?: Date;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -182,6 +187,15 @@ export interface EventSettings {
   customization?: CardCustomization;
   createdAt: Date;
   updatedAt: Date;
+}
+
+export interface AdminMessage {
+  _id?: ObjectId;
+  participantId: ObjectId;
+  subject: string;
+  message: string;
+  isRead: boolean;
+  createdAt: Date;
 }
 
 // Database helper functions
@@ -596,4 +610,57 @@ export async function deletePaymentSubmission(paymentId: ObjectId): Promise<Paym
   await db.collection("paymentSubmissions").deleteOne({ _id: paymentId });
 
   return payment;
+}
+
+// ─── Admin Messages ───
+
+export async function createAdminMessage(
+  msg: Omit<AdminMessage, "_id" | "createdAt" | "isRead">
+): Promise<AdminMessage> {
+  const db = await getDb();
+  const now = new Date();
+
+  const result = await db.collection("adminMessages").insertOne({
+    ...msg,
+    isRead: false,
+    createdAt: now,
+  });
+
+  return {
+    _id: result.insertedId,
+    ...msg,
+    isRead: false,
+    createdAt: now,
+  };
+}
+
+export async function getMessagesByParticipantId(
+  participantId: ObjectId,
+  limit: number = 20
+): Promise<AdminMessage[]> {
+  const db = await getDb();
+  return db
+    .collection("adminMessages")
+    .find({ participantId })
+    .sort({ createdAt: -1 })
+    .limit(limit)
+    .toArray() as Promise<AdminMessage[]>;
+}
+
+export async function markMessageAsRead(messageId: ObjectId): Promise<boolean> {
+  const db = await getDb();
+  const result = await db.collection("adminMessages").updateOne(
+    { _id: messageId },
+    { $set: { isRead: true } }
+  );
+  return result.modifiedCount > 0;
+}
+
+export async function markAllMessagesAsRead(participantId: ObjectId): Promise<number> {
+  const db = await getDb();
+  const result = await db.collection("adminMessages").updateMany(
+    { participantId, isRead: false },
+    { $set: { isRead: true } }
+  );
+  return result.modifiedCount;
 }

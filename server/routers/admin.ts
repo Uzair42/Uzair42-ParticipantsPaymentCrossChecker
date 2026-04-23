@@ -3,6 +3,7 @@ import { TRPCError } from "@trpc/server";
 import { publicProcedure, router } from "../_core/trpc";
 import {
   blockParticipant,
+  createAdminMessage,
   createInvitationCard,
   deleteParticipant,
   deletePaymentSubmission,
@@ -15,6 +16,7 @@ import {
   getParticipantsByRollNumber,
   getLatestPaymentSubmissionsByParticipantIds,
   getPaymentSubmissionById,
+  getPaymentSubmissionByParticipantId,
   getPaymentSubmissionsByStatus,
   getUserById,
   promoteUserToAdmin,
@@ -25,7 +27,7 @@ import {
 } from "../mongodb";
 import { deleteFile } from "../cloudinary";
 import { createQRCodePayload, generateQRCodeData } from "../qrcode";
-import { sendPaymentApprovalEmail, sendPaymentRejectionEmail } from "../email";
+import { sendPaymentApprovalEmail, sendPaymentRejectionEmail, sendPersonalizedEmail } from "../email";
 import { ObjectId } from "mongodb";
 import { getTemplate, getTemplateList } from "../cardTemplates";
 
@@ -461,6 +463,70 @@ export const adminRouter = router({
       }
     }),
 
+  refreshAllApprovedCards: publicProcedure
+    .mutation(async () => {
+      try {
+        const approvedPayments = await getPaymentSubmissionsByStatus("approved");
+
+        if (approvedPayments.length === 0) {
+          return {
+            success: true,
+            message: "No approved payments found to refresh",
+            total: 0,
+            updated: 0,
+            failed: 0,
+          };
+        }
+
+        let updated = 0;
+        let failed = 0;
+        const errors: string[] = [];
+
+        for (const payment of approvedPayments) {
+          try {
+            if (!payment._id) continue;
+
+            const { cardPayload } = await buildInvitationCardForPayment(payment._id);
+
+            let card = await getInvitationCardByParticipantId(payment.participantId);
+            if (!card || !card._id) {
+              card = await createInvitationCard({
+                participantId: payment.participantId,
+                paymentSubmissionId: payment._id,
+                ...cardPayload,
+              });
+            } else {
+              const updatedCard = await updateInvitationCard(card._id, cardPayload);
+              if (!updatedCard) {
+                throw new Error("Failed to update card");
+              }
+            }
+            updated++;
+          } catch (err: any) {
+            failed++;
+            const participant = await getParticipantById(payment.participantId);
+            errors.push(`${participant?.name || payment.participantId.toString()}: ${err?.message || "Unknown error"}`);
+            console.error(`Failed to refresh card for payment ${payment._id}:`, err);
+          }
+        }
+
+        return {
+          success: true,
+          message: `Updated ${updated} of ${approvedPayments.length} cards${failed > 0 ? ` (${failed} failed)` : ""}`,
+          total: approvedPayments.length,
+          updated,
+          failed,
+          errors: errors.length > 0 ? errors.slice(0, 10) : undefined,
+        };
+      } catch (error) {
+        console.error("Refresh all cards error:", error);
+        throw new TRPCError({
+          code: "INTERNAL_SERVER_ERROR",
+          message: "Failed to refresh cards",
+        });
+      }
+    }),
+
   rejectPayment: publicProcedure
     .input(
       z.object({
@@ -647,6 +713,15 @@ export const adminRouter = router({
         const enrichedParticipants = await Promise.all(
           participants.map(async (participant) => {
             const user = await getUserById(participant.userId);
+            // Get latest payment submission for this participant
+            const latestPayment = participant._id
+              ? await getPaymentSubmissionByParticipantId(participant._id)
+              : null;
+            // Get invitation card if exists
+            const card = participant._id
+              ? await getInvitationCardByParticipantId(participant._id)
+              : null;
+
             return {
               _id: participant._id?.toString(),
               name: participant.name,
@@ -656,11 +731,33 @@ export const adminRouter = router({
               semester: participant.semester,
               shift: participant.shift,
               isBlocked: participant.isBlocked,
+              lastActiveAt: participant.lastActiveAt,
               createdAt: participant.createdAt,
               user: {
                 name: user?.name,
                 email: user?.email,
+                lastSignedIn: user?.lastSignedIn,
               },
+              payment: latestPayment
+                ? {
+                    _id: latestPayment._id?.toString(),
+                    status: latestPayment.status,
+                    paymentMethod: latestPayment.paymentMethod,
+                    adminNotes: latestPayment.adminNotes,
+                    createdAt: latestPayment.createdAt,
+                    verifiedAt: latestPayment.verifiedAt,
+                  }
+                : null,
+              card: card
+                ? {
+                    _id: card._id?.toString(),
+                    eventTitle: card.eventTitle,
+                    eventCode: card.eventCode,
+                    venue: card.venue,
+                    cardGeneratedAt: card.cardGeneratedAt,
+                    downloadedAt: card.downloadedAt,
+                  }
+                : null,
             };
           })
         );
@@ -873,6 +970,60 @@ export const adminRouter = router({
         message: "Card customization updated successfully",
         settings: updated,
       };
+    }),
+
+  sendPersonalizedMessage: publicProcedure
+    .input(
+      z.object({
+        participantId: z.string(),
+        subject: z.string().min(1, "Subject is required"),
+        message: z.string().min(1, "Message is required"),
+      })
+    )
+    .mutation(async ({ input }) => {
+      try {
+        const participant = await getParticipantById(new ObjectId(input.participantId));
+        if (!participant) {
+          throw new TRPCError({
+            code: "NOT_FOUND",
+            message: "Participant not found",
+          });
+        }
+
+        const user = await getUserById(participant.userId);
+        const recipientEmail = user?.email ?? participant.email;
+        const recipientName = user?.name ?? participant.name;
+
+        if (!recipientEmail) {
+          throw new TRPCError({
+            code: "BAD_REQUEST",
+            message: "Participant has no email address",
+          });
+        }
+
+        await sendPersonalizedEmail(recipientEmail, recipientName, input.subject, input.message);
+
+        // Store message in database so participant can see it on their dashboard
+        await createAdminMessage({
+          participantId: participant._id!,
+          subject: input.subject,
+          message: input.message,
+        });
+
+        return {
+          success: true,
+          message: `Message sent and saved for ${recipientName} (${recipientEmail})`,
+        };
+      } catch (error) {
+        console.error("Send personalized message error:", error);
+        if (error instanceof TRPCError) {
+          throw error;
+        }
+        throw new TRPCError({
+          code: "INTERNAL_SERVER_ERROR",
+          message: "Failed to send message",
+        });
+      }
     }),
 
   resetCardCustomization: publicProcedure

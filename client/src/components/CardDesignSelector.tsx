@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -12,20 +12,19 @@ import {
   COLOR_SCHEMES,
   BORDER_STYLES,
   LAYOUT_OPTIONS,
+  SCHEME_CATEGORIES,
   CardDesignPreferences
 } from "@/types/cardDesigns";
 
 interface CardDesignSelectorProps {
-  open: boolean;
-  onOpenChange: (open: boolean) => void;
   onConfirm: (preferences: CardDesignPreferences) => void;
   onChange?: (preferences: CardDesignPreferences) => void;
   loading?: boolean;
 }
 
-export function CardDesignSelector({ open, onOpenChange, onConfirm, onChange, loading }: CardDesignSelectorProps) {
-  const [layout, setLayout] = useState<CardLayout>("modern-gradient");
-  const [colorScheme, setColorScheme] = useState("purple");
+export function CardDesignSelector({ onConfirm, onChange, loading }: CardDesignSelectorProps) {
+  const [layout, setLayout] = useState<CardLayout>("contemporary");
+  const [colorScheme, setColorScheme] = useState("neon_cyberpunk");
   const [borderStyle, setBorderStyle] = useState<BorderStyle>("ornamental");
   const [exportFormat, setExportFormat] = useState<ExportFormat>("pdf");
   const [borderColorOverride, setBorderColorOverride] = useState("");
@@ -50,18 +49,18 @@ export function CardDesignSelector({ open, onOpenChange, onConfirm, onChange, lo
   };
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-3xl max-h-[90vh] overflow-hidden flex flex-col">
-        <DialogHeader>
-          <DialogTitle className="flex items-center gap-2">
-            <MonitorPlay className="h-5 w-5 text-emerald-600" />
-            Design Your Invitation Card
-          </DialogTitle>
-          <DialogDescription>
-            Customize the layout, colors, borders, and export format for your card
-          </DialogDescription>
-        </DialogHeader>
-
+    <Card className="flex flex-col h-full w-full max-w-xl border-l border-r-0 border-t-0 border-b-0 shadow-none sm:border rounded-none sm:rounded-xl bg-white/50 backdrop-blur" style={{ minHeight: "650px" }}>
+      <CardHeader className="pb-4">
+        <CardTitle className="flex items-center gap-2">
+          <MonitorPlay className="h-5 w-5 text-emerald-600" />
+          Customize Your Card
+        </CardTitle>
+        <CardDescription>
+          Live preview updates as you design
+        </CardDescription>
+      </CardHeader>
+      
+      <CardContent className="flex-1 flex flex-col p-4 pt-0">
         {/* Tabs */}
         <Tabs defaultValue="layout" className="flex-1 overflow-hidden flex flex-col">
           <TabsList className="grid w-full grid-cols-5 overflow-x-auto">
@@ -116,42 +115,89 @@ export function CardDesignSelector({ open, onOpenChange, onConfirm, onChange, lo
 
           {/* Colors Tab */}
           <TabsContent value="colors" className="flex-1 overflow-y-auto p-4">
-            <div className="space-y-4">
-              <p className="text-sm font-semibold text-slate-700">Select color scheme</p>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                {Object.entries(COLOR_SCHEMES).map(([key, scheme]) => {
-                  const gradient = `linear-gradient(135deg, ${scheme.primaryGradient[0].color}, ${scheme.primaryGradient[scheme.primaryGradient.length - 1].color})`;
-                  return (
-                    <button
-                      key={key}
-                      onClick={() => setColorScheme(key)}
-                      className={`relative p-4 rounded-lg border-2 text-left transition-all ${
-                        colorScheme === key
-                          ? "border-emerald-500 ring-2 ring-emerald-200"
-                          : "border-slate-200 hover:border-slate-400"
-                      }`}
-                    >
-                      <div
-                        className="h-20 w-full rounded mb-3"
-                        style={{ background: gradient }}
-                      ></div>
-                      <p className="font-semibold text-slate-900">{scheme.label}</p>
-                      <div className="mt-2 flex gap-1.5">
-                        {scheme.primaryGradient.slice(0, 3).map((stop, i) => (
-                          <div
-                            key={i}
-                            className="w-6 h-6 rounded-full border border-slate-300"
-                            style={{ backgroundColor: stop.color }}
-                          ></div>
-                        ))}
+            <div className="space-y-6">
+              {Object.entries(SCHEME_CATEGORIES).map(([catKey, category]) => {
+                const borderColor = catKey === "girls" ? "border-pink-300"
+                  : catKey === "boys" ? "border-cyan-300" : "border-amber-300";
+                const bgColor = catKey === "girls" ? "bg-pink-50"
+                  : catKey === "boys" ? "bg-cyan-50" : "bg-amber-50";
+                const textColor = catKey === "girls" ? "text-pink-700"
+                  : catKey === "boys" ? "text-cyan-700" : "text-amber-700";
+                const ringColor = catKey === "girls" ? "ring-pink-300"
+                  : catKey === "boys" ? "ring-cyan-300" : "ring-amber-300";
+                const selectedBorder = catKey === "girls" ? "border-pink-500"
+                  : catKey === "boys" ? "border-cyan-500" : "border-amber-500";
+
+                return (
+                  <div key={catKey}>
+                    {/* Category Header */}
+                    <div className={`flex items-center gap-3 mb-3 p-3 rounded-xl border ${borderColor} ${bgColor}`}>
+                      <span className="text-2xl">{category.emoji}</span>
+                      <div>
+                        <p className={`font-bold text-sm ${textColor}`}>{category.label}</p>
+                        <p className="text-[11px] text-slate-500">{category.description}</p>
                       </div>
-                      {colorScheme === key && (
-                        <Badge className="absolute top-2 right-2 bg-emerald-600">Selected</Badge>
-                      )}
-                    </button>
-                  );
-                })}
-              </div>
+                    </div>
+
+                    {/* Color Cards */}
+                    <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                      {category.schemes.map((schemeKey) => {
+                        const scheme = COLOR_SCHEMES[schemeKey];
+                        if (!scheme) return null;
+                        const gradient = `linear-gradient(135deg, ${scheme.primaryGradient[0].color}, ${scheme.primaryGradient[scheme.primaryGradient.length - 1].color})`;
+                        const isSelected = colorScheme === schemeKey;
+
+                        return (
+                          <button
+                            key={schemeKey}
+                            onClick={() => setColorScheme(schemeKey)}
+                            className={`relative p-3 rounded-lg border-2 text-left transition-all ${
+                              isSelected
+                                ? `${selectedBorder} ring-2 ${ringColor}`
+                                : "border-slate-200 hover:border-slate-300"
+                            }`}
+                          >
+                            <div
+                              className="h-14 w-full rounded-md mb-2 shadow-inner"
+                              style={{ background: gradient }}
+                            >
+                              {/* Accent dot */}
+                              <div className="flex justify-end p-1.5">
+                                <div
+                                  className="w-4 h-4 rounded-full border-2 border-white/50 shadow-sm"
+                                  style={{ backgroundColor: scheme.accentColor }}
+                                />
+                              </div>
+                            </div>
+                            <p className="font-semibold text-xs text-slate-900 truncate">{scheme.label}</p>
+                            <div className="mt-1.5 flex gap-1">
+                              {scheme.primaryGradient.slice(0, 3).map((stop, i) => (
+                                <div
+                                  key={i}
+                                  className="w-4 h-4 rounded-full border border-slate-200"
+                                  style={{ backgroundColor: stop.color }}
+                                />
+                              ))}
+                              {scheme.secondaryGradient && scheme.secondaryGradient.slice(0, 1).map((stop, i) => (
+                                <div
+                                  key={`sec-${i}`}
+                                  className="w-4 h-4 rounded-full border border-slate-200"
+                                  style={{ backgroundColor: stop.color }}
+                                />
+                              ))}
+                            </div>
+                            {isSelected && (
+                              <Badge className={`absolute top-1.5 right-1.5 text-[9px] px-1.5 py-0.5 ${
+                                catKey === "girls" ? "bg-pink-600" : catKey === "boys" ? "bg-cyan-600" : "bg-amber-600"
+                              }`}>✓</Badge>
+                            )}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                );
+              })}
             </div>
           </TabsContent>
 
@@ -314,19 +360,16 @@ export function CardDesignSelector({ open, onOpenChange, onConfirm, onChange, lo
         </Tabs>
 
         {/* Action Buttons */}
-        <div className="flex gap-3 justify-end pt-4 border-t mt-4">
-          <Button variant="outline" onClick={() => onOpenChange(false)} disabled={loading}>
-            Cancel
-          </Button>
+        <div className="flex gap-3 justify-end pt-5 border-t mt-auto">
           <Button
             onClick={handleConfirm}
             disabled={loading}
-            className="bg-emerald-600 hover:bg-emerald-700 text-white"
+            className="w-full sm:w-auto bg-emerald-600 hover:bg-emerald-700 text-white font-semibold flex-1"
           >
-            {loading ? "Generating..." : "Download Card"}
+            {loading ? "Generating..." : "Download Card Ticket"}
           </Button>
         </div>
-      </DialogContent>
-    </Dialog>
+      </CardContent>
+    </Card>
   );
 }

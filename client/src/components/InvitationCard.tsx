@@ -24,6 +24,8 @@ interface InvitationCardProps {
   expiresAt: string;
   instructions?: string;
   contactInfo?: string;
+  forcePreferences?: CardDesignPreferences;
+  hideDesignSelector?: boolean;
 }
 
 function formatDateTime(value: string) {
@@ -78,19 +80,24 @@ export function InvitationCard({
   expiresAt,
   instructions,
   contactInfo,
+  forcePreferences,
+  hideDesignSelector,
 }: InvitationCardProps) {
   const cardRef = useRef<HTMLDivElement>(null);
   const [exportingImage, setExportingImage] = useState(false);
   const [exportingPDF, setExportingPDF] = useState(false);
 
-  const [preferences, setPreferences] = useState<CardDesignPreferences>({
-    layout: "modern-gradient",
-    colorScheme: "purple",
+  const [internalPreferences, setInternalPreferences] = useState<CardDesignPreferences>({
+    layout: "contemporary",
+    colorScheme: "midnight_cyan",
     borderStyle: "ornamental",
     exportFormat: "pdf",
     instructionText: instructions || "",
     contactInfo: contactInfo || "",
   });
+
+  const preferences = forcePreferences || internalPreferences;
+  const setPreferences = setInternalPreferences;
   const [showDesignSelector, setShowDesignSelector] = useState(false);
 
   const fileBaseName = useMemo(() => {
@@ -205,9 +212,10 @@ export function InvitationCard({
   );
 
   return (
-    <div className="w-full space-y-8 flex flex-col items-center max-w-[100vw] overflow-hidden">
-      {/* Scrollable Container for Mobile */}
-      <div className="w-full overflow-x-auto pb-4 max-w-full scrollbar-thin scrollbar-thumb-indigo-500 scrollbar-track-transparent">
+    <div className="w-full flex justify-center max-w-[100vw] overflow-hidden mb-8 pb-8">
+      <div className="flex flex-col xl:flex-row gap-8 items-start justify-center w-full max-w-[1600px]">
+        {/* Left Side: Card Preview */}
+        <div className="w-full xl:flex-1 overflow-x-auto pb-4 max-w-full scrollbar-thin scrollbar-thumb-emerald-500 scrollbar-track-emerald-100/20 xl:max-w-[1000px] shrink-0">
         <div 
           ref={cardRef}
           className="mx-auto overflow-hidden relative shadow-2xl rounded-2xl flex-shrink-0"
@@ -474,29 +482,19 @@ export function InvitationCard({
             </div>
           </div>
         </div>
-      </div>
 
-      {/* Customize & Download */}
-      <div className="flex flex-wrap justify-center gap-6 mt-4 w-full">
-        <Button
-          onClick={() => setShowDesignSelector(true)}
-          disabled={exportingImage || exportingPDF}
-          className="px-8 py-6 font-semibold shadow-lg text-white rounded-xl transition-all"
-          style={{ background: `linear-gradient(135deg, ${theme.primaryGradient[0].color}, ${theme.primaryGradient[1].color})` }}
-        >
-          {(exportingImage || exportingPDF) ? <Loader2 className="mr-3 h-5 w-5 animate-spin" /> : <Palette className="mr-3 h-5 w-5" />}
-          Customize & Download
-        </Button>
+        {/* Right Side: Live Customization Sidebar */}
+        {!hideDesignSelector && (
+          <div className="w-full xl:w-[500px] shrink-0 sticky top-4 mb-10">
+            <CardDesignSelector
+              onConfirm={handleDesignReady}
+              onChange={setPreferences}
+              loading={exportingImage || exportingPDF}
+            />
+          </div>
+        )}
       </div>
-
-      {/* Design Selector Dialog */}
-      <CardDesignSelector
-        open={showDesignSelector}
-        onOpenChange={setShowDesignSelector}
-        onConfirm={handleDesignReady}
-        onChange={setPreferences}
-        loading={exportingImage || exportingPDF}
-      />
+      </div>
     </div>
   );
 }

@@ -1,13 +1,18 @@
+import { useState, useEffect } from "react";
 import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { getParticipantSession } from "@/lib/participant-session";
 import { trpc } from "@/lib/trpc";
 import BuildingIcon from "@/components/ui/BuildingIcon";
+import { InvitationCard } from "@/components/InvitationCard";
+import { COLOR_SCHEMES, LAYOUT_OPTIONS, CardLayout } from "@/types/cardDesigns";
 import {
   ArrowRight,
   CalendarDays,
   CheckCircle2,
   MapPin,
+  Palette,
   ShieldCheck,
   Sparkles,
   Ticket,
@@ -31,6 +36,36 @@ export default function Home() {
   const participantSession = getParticipantSession();
   const eventSettingsQuery = trpc.admin.getEventSettings.useQuery();
   const settings = eventSettingsQuery.data?.settings;
+
+  // Activity tracking for logged in users on the landing page
+  const pingActivityMutation = trpc.participant.pingActivity.useMutation();
+
+  useEffect(() => {
+    if (!participantSession?.participantId) return;
+
+    pingActivityMutation.mutate({ participantId: participantSession.participantId });
+
+    const interval = setInterval(() => {
+      pingActivityMutation.mutate({ participantId: participantSession.participantId });
+    }, 30000);
+
+    return () => clearInterval(interval);
+  }, [participantSession?.participantId]);
+
+  // Showcase animation states
+  const [activeColorIndex, setActiveColorIndex] = useState(0);
+  const [activeLayoutIndex, setActiveLayoutIndex] = useState(0);
+
+  const colors = Object.keys(COLOR_SCHEMES);
+  const layouts = Object.keys(LAYOUT_OPTIONS) as CardLayout[];
+
+  useEffect(() => {
+    const timer = setInterval(() => {
+      setActiveColorIndex((prev) => (prev + 1) % colors.length);
+      setActiveLayoutIndex((prev) => (prev + Math.floor(Math.random() * 2)) % layouts.length);
+    }, 2800);
+    return () => clearInterval(timer);
+  }, [colors.length, layouts.length]);
 
   return (
     <div className="landing-shell min-h-screen text-slate-900">
@@ -198,6 +233,63 @@ export default function Home() {
           </div>
         </section>
       </main>
+
+      {/* Animated VIP Pass Showcase */}
+      <section className="relative mx-auto max-w-7xl px-4 py-8 sm:px-6 sm:py-16 lg:px-8">
+        <div className="text-center mb-10 w-full animate-rise-in">
+          <Badge className="bg-emerald-100/50 text-emerald-800 mb-4 px-4 py-1.5 border border-emerald-200">
+            Premium Design Collections
+          </Badge>
+          <h2 className="text-3xl font-black uppercase text-slate-900 sm:text-4xl lg:text-5xl">
+            Design Your <span className="text-emerald-700 block mt-2 sm:inline sm:mt-0">Perfect Pass</span>
+          </h2>
+          <p className="mt-4 text-slate-600 sm:text-lg max-w-2xl mx-auto leading-relaxed">
+            Stand out. Once approved, you can securely customize your QR pass before saving. Dozens of stunning colors and layout variations available.
+          </p>
+        </div>
+
+        <div className="flex justify-center w-full max-w-[1200px] mx-auto overflow-hidden rounded-3xl backdrop-blur-sm bg-white/30 border border-white/40 p-4 sm:p-8 shadow-[0_20px_50px_rgba(8,112,184,0.07)]">
+           <div className="w-full relative group transform transition-transform duration-700">
+             <div className="pointer-events-none scale-[0.55] sm:scale-75 lg:scale-100 origin-top flex justify-center pb-[250px] sm:pb-[150px] lg:pb-0 transition-all duration-500 ease-in-out">
+               <InvitationCard
+                  participantName="Alex Morgan"
+                  participantEmail="alex@example.com"
+                  rollNumber="REG-2026-X9Y"
+                  semester="8"
+                  shift="morning"
+                  qrCodeValue="demo-qr-token"
+                  eventCode={settings?.eventCode || "DEV-MODE"}
+                  eventTitle={settings?.eventTitle || "Bicho Gang 7.0"}
+                  eventSubtitle={settings?.eventSubtitle || "Official Pass"}
+                  eventDate={settings?.eventDate || new Date().toISOString()}
+                  eventTime={settings?.eventTime || "18:00"}
+                  venue={settings?.venue || "Murray College Auditorium"}
+                  expiresAt={settings?.expiresAt || new Date(Date.now() + 86400000).toISOString()}
+                  instructions="Valid for one immediate entry only."
+                  contactInfo="bicho@example.com"
+                  hideDesignSelector={true}
+                  forcePreferences={{
+                    layout: layouts[activeLayoutIndex],
+                    colorScheme: colors[activeColorIndex],
+                    borderStyle: "none",
+                    exportFormat: "pdf"
+                  }}
+               />
+             </div>
+             
+             {/* Dynamic Layout & Color Information Overlay */}
+             <div className="absolute -bottom-2 sm:bottom-4 left-1/2 -translate-x-1/2 bg-black/70 backdrop-blur-md shadow-xl text-white px-6 py-3 rounded-full font-bold uppercase tracking-[0.2em] text-[10px] sm:text-xs flex flex-col sm:flex-row items-center gap-2 sm:gap-4 transition-all duration-300 transform group-hover:-translate-y-2">
+                <span className="text-emerald-300 flex items-center gap-2">
+                  <Palette className="w-3 h-3" /> {COLOR_SCHEMES[colors[activeColorIndex]]?.label || "Color"}
+                </span>
+                <span className="hidden sm:inline opacity-30">•</span>
+                <span className="text-amber-300 flex items-center gap-2">
+                  <Ticket className="w-3 h-3" /> {LAYOUT_OPTIONS[layouts[activeLayoutIndex]]?.label || "Layout"}
+                </span>
+             </div>
+          </div>
+        </div>
+      </section>
 
       <footer className="border-t border-white/40 bg-white/70 backdrop-blur-xl">
         <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">

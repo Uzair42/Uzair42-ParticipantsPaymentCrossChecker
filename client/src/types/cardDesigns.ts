@@ -44,6 +44,23 @@ export interface CardDesignPreferences {
 }
 
 export const COLOR_SCHEMES: Record<string, CardColorScheme> = {
+  midnight_cyan: {
+    name: "midnight_cyan",
+    label: "Midnight Cyan",
+    primaryGradient: [
+      { color: "#0a0e27", position: 0 },
+      { color: "#131847", position: 45 },
+      { color: "#1e1b4b", position: 100 }
+    ],
+    secondaryGradient: [
+      { color: "#0891b2", position: 0 },
+      { color: "#22d3ee", position: 50 },
+      { color: "#06b6d4", position: 100 }
+    ],
+    accentColor: "#22d3ee",
+    textPrimary: "#ffffff",
+    textSecondary: "#a5f3fc"
+  },
   emerald: {
     name: "emerald",
     label: "Emerald Luxe",
@@ -201,6 +218,103 @@ export const COLOR_SCHEMES: Record<string, CardColorScheme> = {
     accentColor: "#ff7e5f",
     textPrimary: "#ffffff",
     textSecondary: "#feb47b"
+  },
+  hot_pink: {
+    name: "hot_pink",
+    label: "Hot Pink",
+    primaryGradient: [
+      { color: "#1a0a14", position: 0 },
+      { color: "#4a0e2e", position: 40 },
+      { color: "#8b1a5a", position: 100 }
+    ],
+    secondaryGradient: [
+      { color: "#ff69b4", position: 0 },
+      { color: "#ff1493", position: 100 }
+    ],
+    accentColor: "#ff69b4",
+    textPrimary: "#ffffff",
+    textSecondary: "#ffc0e0"
+  },
+  blush_pink: {
+    name: "blush_pink",
+    label: "Blush Pink",
+    primaryGradient: [
+      { color: "#2d1524", position: 0 },
+      { color: "#5c2d4a", position: 45 },
+      { color: "#9e5b7a", position: 100 }
+    ],
+    secondaryGradient: [
+      { color: "#f9a8d4", position: 0 },
+      { color: "#fbcfe8", position: 100 }
+    ],
+    accentColor: "#f9a8d4",
+    textPrimary: "#ffffff",
+    textSecondary: "#fce7f3"
+  },
+  magenta_glow: {
+    name: "magenta_glow",
+    label: "Magenta Glow",
+    primaryGradient: [
+      { color: "#0f0018", position: 0 },
+      { color: "#3b0764", position: 40 },
+      { color: "#86198f", position: 100 }
+    ],
+    secondaryGradient: [
+      { color: "#e879f9", position: 0 },
+      { color: "#d946ef", position: 50 },
+      { color: "#a855f7", position: 100 }
+    ],
+    accentColor: "#e879f9",
+    textPrimary: "#ffffff",
+    textSecondary: "#f5d0fe"
+  },
+  pink_pearl: {
+    name: "pink_pearl",
+    label: "Pink Pearl",
+    primaryGradient: [
+      { color: "#1f0a1e", position: 0 },
+      { color: "#6b2158", position: 50 },
+      { color: "#be185d", position: 100 }
+    ],
+    secondaryGradient: [
+      { color: "#fda4af", position: 0 },
+      { color: "#fb7185", position: 50 },
+      { color: "#fecdd3", position: 100 }
+    ],
+    accentColor: "#fb7185",
+    textPrimary: "#ffffff",
+    textSecondary: "#ffe4e6"
+  }
+};
+
+// ── Color scheme categories for Girls / Boys / Unisex sections ──
+export type SchemeCategory = "girls" | "boys" | "unisex";
+
+export interface SchemeCategoryGroup {
+  label: string;
+  emoji: string;
+  description: string;
+  schemes: string[];
+}
+
+export const SCHEME_CATEGORIES: Record<SchemeCategory, SchemeCategoryGroup> = {
+  girls: {
+    label: "Girls Collection",
+    emoji: "💖",
+    description: "Pink, rose, and floral tones",
+    schemes: ["hot_pink", "blush_pink", "magenta_glow", "pink_pearl", "rose_gold"]
+  },
+  boys: {
+    label: "Boys Collection",
+    emoji: "🔷",
+    description: "Deep blues, emerald, and dark tones",
+    schemes: ["midnight_cyan", "sapphire", "emerald", "charcoal", "neon_cyberpunk"]
+  },
+  unisex: {
+    label: "Classic & Premium",
+    emoji: "✨",
+    description: "Gold, sunset, and universal elegance",
+    schemes: ["purple", "crimson", "gold_luxe", "sunset", "ocean_breeze"]
   }
 };
 
@@ -248,6 +362,12 @@ export const BORDER_STYLES: Record<string, CardBorderStyle> = {
 };
 
 export const LAYOUT_OPTIONS: Record<CardLayout, CardLayoutDesign> = {
+  contemporary: {
+    name: "contemporary",
+    label: "Contemporary",
+    description: "Bold modern style with QR on left and details on right",
+    icon: "🔷"
+  },
   "modern-gradient": {
     name: "modern-gradient",
     label: "Modern Gradient",
@@ -271,12 +391,6 @@ export const LAYOUT_OPTIONS: Record<CardLayout, CardLayoutDesign> = {
     label: "Luxury Frame",
     description: "Ornate frame design with premium feel",
     icon: "👑"
-  },
-  contemporary: {
-    name: "contemporary",
-    label: "Contemporary",
-    description: "Bold modern style with geometric elements",
-    icon: "🔷"
   },
   "dual-panel": {
     name: "dual-panel",
