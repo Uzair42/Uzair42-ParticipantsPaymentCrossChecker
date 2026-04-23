@@ -138,6 +138,35 @@ export interface InvitationCard {
   createdAt: Date;
 }
 
+export interface CardCustomization {
+  template: "emerald" | "royal-blue" | "crimson" | "monochrome" | "purple";
+  colors?: {
+    backgroundGradient?: { color1: string; color2: string; color3: string; direction: number };
+    overlayGradient?: { color1: string; color2: string; color3: string; opacity: number; direction: number };
+    borderMain?: string;
+    borderDecorative?: string;
+    borderDivider?: string;
+    textPrimary?: string;
+    textSecondary?: string;
+    textAccent?: string;
+    textMuted?: string;
+    qrCode?: { foreground: string; background: string; container: string; border: string };
+  };
+  layout?: {
+    showCornerDecorations?: boolean;
+    showAccentLines?: boolean;
+    cornerSize?: "sm" | "md" | "lg";
+    borderWidth?: 1 | 2 | 3;
+    borderRadius?: "sm" | "md" | "lg" | "xl";
+  };
+  images?: {
+    logoUrl?: string;
+    backgroundImageUrl?: string;
+  };
+  participantThemeOptions?: string[];
+  allowParticipantChoice?: boolean;
+}
+
 export interface EventSettings {
   _id?: ObjectId;
   key: string;
@@ -150,6 +179,7 @@ export interface EventSettings {
   expiresAt: string;
   instructions?: string;
   contactInfo?: string;
+  customization?: CardCustomization;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -285,6 +315,24 @@ export async function blockParticipant(participantId: ObjectId, isBlocked: boole
     {
       $set: {
         isBlocked,
+        updatedAt: now,
+      },
+    },
+    { returnDocument: "after" }
+  );
+
+  return (result?.value || result) as Participant | null;
+}
+
+export async function updateParticipant(participantId: ObjectId, updates: Partial<Omit<Participant, "_id" | "userId" | "createdAt" | "updatedAt">>): Promise<Participant | null> {
+  const db = await getDb();
+  const now = new Date();
+
+  const result = await db.collection("participants").findOneAndUpdate(
+    { _id: participantId },
+    {
+      $set: {
+        ...updates,
         updatedAt: now,
       },
     },

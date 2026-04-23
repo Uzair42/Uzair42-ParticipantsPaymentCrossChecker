@@ -21,11 +21,13 @@ import {
   updateInvitationCard,
   upsertActiveEventSettings,
   updatePaymentSubmission,
+  updateParticipant,
 } from "../mongodb";
 import { deleteFile } from "../cloudinary";
 import { createQRCodePayload, generateQRCodeData } from "../qrcode";
 import { sendPaymentApprovalEmail, sendPaymentRejectionEmail } from "../email";
 import { ObjectId } from "mongodb";
+import { getTemplate, getTemplateList } from "../cardTemplates";
 
 const eventSettingsSchema = z.object({
   eventCode: z.string().min(2, "Event code is required"),
@@ -720,6 +722,73 @@ export const adminRouter = router({
       }
     }),
 
+  editParticipant: publicProcedure
+    .input(
+      z.object({
+        participantId: z.string(),
+        name: z.string().optional(),
+        email: z.string().email().optional(),
+        phone: z.string().optional(),
+        rollNumber: z.string().optional(),
+        semester: z.enum(["2", "4", "6", "8", "ADP"]).optional(),
+        shift: z.enum(["morning", "evening"]).optional(),
+      })
+    )
+    .mutation(async ({ input }) => {
+      try {
+        const participant = await getParticipantById(new ObjectId(input.participantId));
+
+        if (!participant) {
+          throw new TRPCError({
+            code: "NOT_FOUND",
+            message: "Participant not found",
+          });
+        }
+
+        const updates: Partial<Omit<any, "_id" | "userId" | "createdAt" | "updatedAt">> = {};
+        if (input.name !== undefined) updates.name = input.name;
+        if (input.email !== undefined) updates.email = input.email;
+        if (input.phone !== undefined) updates.phone = input.phone;
+        if (input.rollNumber !== undefined) updates.rollNumber = input.rollNumber;
+        if (input.semester !== undefined) updates.semester = input.semester;
+        if (input.shift !== undefined) updates.shift = input.shift;
+
+        const updated = await updateParticipant(new ObjectId(input.participantId), updates);
+
+        if (!updated) {
+          throw new TRPCError({
+            code: "INTERNAL_SERVER_ERROR",
+            message: "Failed to update participant",
+          });
+        }
+
+        return {
+          success: true,
+          participant: {
+            _id: updated._id?.toString(),
+            name: updated.name,
+            email: updated.email,
+            phone: updated.phone,
+            rollNumber: updated.rollNumber,
+            semester: updated.semester,
+            shift: updated.shift,
+            isBlocked: updated.isBlocked,
+          },
+          message: "Participant updated successfully",
+        };
+      } catch (error) {
+        console.error("Edit participant error:", error);
+        if (error instanceof TRPCError) {
+          throw error;
+        }
+
+        throw new TRPCError({
+          code: "INTERNAL_SERVER_ERROR",
+          message: "Failed to update participant",
+        });
+      }
+    }),
+
   deletePayment: publicProcedure
     .input(
       z.object({
@@ -762,5 +831,77 @@ export const adminRouter = router({
           message: "Failed to delete payment submission",
         });
       }
+    }),
+
+  getCardTemplates: publicProcedure.query(async () => {
+    const templates = getTemplateList();
+    return {
+      success: true,
+      templates: templates.map(t => ({
+        name: t.name,
+        template: t.template,
+      })),
+    };
+  }),
+
+  updateCardCustomization: publicProcedure
+    .input(
+      z.object({
+        template: z.enum(["emerald", "royal-blue", "crimson", "monochrome", "purple"]),
+      })
+    )
+    .mutation(async ({ input }) => {
+      const settings = await getActiveEventSettings();
+      if (!settings) {
+        throw new TRPCError({
+          code: "NOT_FOUND",
+          message: "No event settings found. Save event settings first.",
+        });
+      }
+
+      const templateData = getTemplate(input.template);
+
+      const { _id, key, createdAt, updatedAt, ...rest } = settings;
+
+      const updated = await upsertActiveEventSettings({
+        ...rest,
+        customization: templateData,
+      });
+
+      return {
+        success: true,
+        message: "Card customization updated successfully",
+        settings: updated,
+      };
+    }),
+
+  resetCardCustomization: publicProcedure
+    .input(
+      z.object({
+        template: z.enum(["emerald", "royal-blue", "crimson", "monochrome", "purple"]).default("emerald"),
+      })
+    )
+    .mutation(async ({ input }) => {
+      const settings = await getActiveEventSettings();
+      if (!settings) {
+        throw new TRPCError({
+          code: "NOT_FOUND",
+          message: "No event settings found. Save event settings first.",
+        });
+      }
+
+      const templateData = getTemplate(input.template);
+      const { _id, key, createdAt, updatedAt, ...rest } = settings;
+
+      const updated = await upsertActiveEventSettings({
+        ...rest,
+        customization: templateData,
+      });
+
+      return {
+        success: true,
+        message: "Card customization reset to default template",
+        settings: updated,
+      };
     }),
 });

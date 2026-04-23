@@ -15,6 +15,7 @@ import {
   Loader2,
   LogOut,
   MapPin,
+  Palette,
   Save,
   ShieldCheck,
   Sparkles,
@@ -24,6 +25,8 @@ import {
 } from "lucide-react";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Drawer, DrawerContent, DrawerDescription, DrawerHeader, DrawerTitle } from "@/components/ui/drawer";
+import { CardCustomizer } from "@/components/CardCustomizer";
+import { ParticipantsPanel } from "@/components/ParticipantsPanel";
 
 type EventFormState = {
   eventCode: string;
@@ -82,6 +85,7 @@ export default function AdminDashboard() {
   const [filterPaymentType, setFilterPaymentType] = useState<"all" | "digital" | "cash">("all");
   const [eventForm, setEventForm] = useState<EventFormState>(EMPTY_FORM);
   const [showParticipantsPanel, setShowParticipantsPanel] = useState(false);
+  const [showCardCustomizer, setShowCardCustomizer] = useState(false);
   const paymentsQuery = trpc.admin.listPayments.useQuery(
     {
       limit: 50,
@@ -109,6 +113,7 @@ export default function AdminDashboard() {
   const rejectMutation = trpc.admin.rejectPayment.useMutation();
   const blockParticipantMutation = trpc.admin.blockParticipant.useMutation();
   const deleteParticipantMutation = trpc.admin.deleteParticipant.useMutation();
+  const editParticipantMutation = trpc.admin.editParticipant.useMutation();
   const deletePaymentMutation = trpc.admin.deletePayment.useMutation();
 
   useEffect(() => {
@@ -316,6 +321,25 @@ export default function AdminDashboard() {
     }
   }
 
+  async function handleEditParticipant(participantId: string, updates: any) {
+    setProcessingIds((prev) => new Set(prev).add(participantId));
+    try {
+      await editParticipantMutation.mutateAsync({
+        participantId,
+        ...updates,
+      });
+      await participantsQuery.refetch();
+    } catch (error: any) {
+      throw error;
+    } finally {
+      setProcessingIds((prev) => {
+        const next = new Set(prev);
+        next.delete(participantId);
+        return next;
+      });
+    }
+  }
+
   async function handleDeletePayment(paymentId: string) {
     setProcessingIds((prev) => new Set(prev).add(paymentId));
     try {
@@ -376,7 +400,15 @@ export default function AdminDashboard() {
               <p className="mt-4 max-w-2xl text-base leading-7 text-emerald-50/90">
                 Set the live event details first, then approve payments to mint branded QR invitation cards with downloadable image and PDF output.
               </p>
-              <div className="mt-6 flex gap-2">
+              <div className="mt-6 flex gap-2 flex-wrap">
+                <Button
+                  variant="secondary"
+                  onClick={() => setShowCardCustomizer(true)}
+                  className="border border-white/15 bg-white/10 text-white hover:bg-white/20"
+                >
+                  <Palette className="mr-2 h-4 w-4" />
+                  Card Design
+                </Button>
                 <Button
                   variant="secondary"
                   onClick={() => setShowParticipantsPanel(true)}
@@ -890,53 +922,40 @@ export default function AdminDashboard() {
           <DrawerHeader className="border-b">
             <DrawerTitle>Registered Participants</DrawerTitle>
             <DrawerDescription>
-              Manage and remove registered participants. {participantsQuery.data?.total} total participants.
+              Manage participant information and delete records. {participantsQuery.data?.total} total participants.
+            </DrawerDescription>
+          </DrawerHeader>
+
+          <div className="p-4 sm:p-6">
+            <ParticipantsPanel
+              participants={participantsQuery.data?.participants || []}
+              isLoading={participantsQuery.isLoading}
+              onDelete={handleDeleteParticipant}
+              onEdit={handleEditParticipant}
+              processingIds={processingIds}
+            />
+          </div>
+        </DrawerContent>
+      </Drawer>
+
+      {/* Card Customizer Drawer */}
+      <Drawer open={showCardCustomizer} onOpenChange={setShowCardCustomizer}>
+        <DrawerContent>
+          <DrawerHeader className="border-b">
+            <DrawerTitle>Card Design Customization</DrawerTitle>
+            <DrawerDescription>
+              Choose a template or customize your invitation card design
             </DrawerDescription>
           </DrawerHeader>
 
           <div className="max-h-[70vh] overflow-y-auto p-4 sm:p-6">
-            {participantsQuery.isLoading ? (
-              <div className="flex items-center justify-center py-12">
-                <Loader2 className="h-6 w-6 animate-spin text-emerald-600 mr-2" />
-                <p className="text-slate-600">Loading participants...</p>
-              </div>
-            ) : participantsQuery.data?.participants && participantsQuery.data.participants.length > 0 ? (
-              <div className="space-y-3">
-                {participantsQuery.data.participants.map((participant) => (
-                  <div key={participant._id} className="flex items-center justify-between rounded-lg border border-slate-200 bg-slate-50 p-4 hover:bg-slate-100">
-                    <div className="flex-1">
-                      <p className="font-semibold text-slate-900">{participant.name}</p>
-                      <p className="text-sm text-slate-600">{participant.email}</p>
-                      <div className="mt-2 flex gap-2">
-                        <Badge className="bg-slate-200 text-slate-800">{participant.rollNumber}</Badge>
-                        <Badge className="bg-slate-200 text-slate-800">{participant.semester}th Sem</Badge>
-                        <Badge className="bg-slate-200 text-slate-800 capitalize">{participant.shift}</Badge>
-                        {participant.isBlocked && (
-                          <Badge className="bg-red-100 text-red-800">🚫 Blocked</Badge>
-                        )}
-                      </div>
-                    </div>
-                    <Button
-                      size="sm"
-                      variant="ghost"
-                      onClick={() => handleDeleteParticipant(participant._id!)}
-                      disabled={processingIds.has(participant._id!)}
-                      className="ml-2 text-red-600 hover:bg-red-50 hover:text-red-700"
-                    >
-                      {processingIds.has(participant._id!) ? (
-                        <Loader2 className="h-4 w-4 animate-spin" />
-                      ) : (
-                        <Trash2 className="h-4 w-4" />
-                      )}
-                    </Button>
-                  </div>
-                ))}
-              </div>
-            ) : (
-              <div className="py-12 text-center text-slate-500">
-                No participants found.
-              </div>
-            )}
+            <CardCustomizer
+              currentCustomization={currentSettings?.customization}
+              onSave={() => {
+                eventSettingsQuery.refetch();
+                setShowCardCustomizer(false);
+              }}
+            />
           </div>
         </DrawerContent>
       </Drawer>

@@ -7,6 +7,8 @@ import { registerStorageProxy } from "./storageProxy";
 import { appRouter } from "../routers";
 import { createContext } from "./context";
 import { serveStatic, setupVite } from "./vite";
+import { generateCardPDF, generateCardImage } from "../export/cardGenerator";
+import { generateCardPDF as generateCardPDFDesign, generateCardImage as generateCardImageDesign } from "../export/cardDesignGenerator";
 
 function isPortAvailable(port: number): Promise<boolean> {
   return new Promise(resolve => {
@@ -34,6 +36,53 @@ async function startServer() {
   app.use(express.json({ limit: "50mb" }));
   app.use(express.urlencoded({ limit: "50mb", extended: true }));
   registerStorageProxy(app);
+
+  // Export API endpoints
+  app.post("/api/export/card-pdf", async (req, res) => {
+    try {
+      const { preferences } = req.body;
+      let buffer: Buffer;
+
+      if (preferences) {
+        buffer = await generateCardPDFDesign(req.body, preferences);
+      } else {
+        buffer = await generateCardPDF(req.body);
+      }
+
+      res.setHeader("Content-Type", "application/pdf");
+      res.setHeader("Content-Disposition", 'attachment; filename="invitation.pdf"');
+      res.send(buffer);
+    } catch (error) {
+      console.error("PDF export error:", error);
+      res.status(500).json({ error: "Failed to generate PDF" });
+    }
+  });
+
+  app.post("/api/export/card-image", async (req, res) => {
+    try {
+      const { preferences } = req.body;
+      let buffer: Buffer;
+      let contentType = "image/png";
+      let filename = "invitation.png";
+
+      if (preferences) {
+        const format = preferences.exportFormat || "png";
+        buffer = await generateCardImageDesign(req.body, preferences, format as "png" | "jpeg");
+        contentType = format === "jpeg" ? "image/jpeg" : "image/png";
+        filename = `invitation.${format}`;
+      } else {
+        buffer = await generateCardImage(req.body);
+      }
+
+      res.setHeader("Content-Type", contentType);
+      res.setHeader("Content-Disposition", `attachment; filename="${filename}"`);
+      res.send(buffer);
+    } catch (error) {
+      console.error("Image export error:", error);
+      res.status(500).json({ error: "Failed to generate image" });
+    }
+  });
+
   // tRPC API
   app.use(
     "/api/trpc",
