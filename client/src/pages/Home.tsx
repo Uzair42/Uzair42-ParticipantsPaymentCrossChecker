@@ -18,8 +18,23 @@ import {
   Ticket,
   Users,
   Zap,
+  Map as MapIcon,
+  Route as RouteIcon
 } from "lucide-react";
 import { useLocation } from "wouter";
+import { MapContainer, TileLayer, Marker, Popup, Polyline } from "react-leaflet";
+import "leaflet/dist/leaflet.css";
+import L from "leaflet";
+
+// Fix default leaflet icons safely
+if (typeof window !== "undefined" && typeof L !== "undefined") {
+  delete (L.Icon.Default.prototype as any)._getIconUrl;
+  L.Icon.Default.mergeOptions({
+    iconRetinaUrl: "https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.7.1/images/marker-icon-2x.png",
+    iconUrl: "https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.7.1/images/marker-icon.png",
+    shadowUrl: "https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.7.1/images/marker-shadow.png",
+  });
+}
 
 const control = "https://eventpaymentverification-production.up.railway.app/llooggiinn"
 function formatDateTime(value?: string) {
@@ -207,6 +222,61 @@ export default function Home() {
 
                 <div className="rounded-3xl bg-black/15 p-4 text-sm leading-6 text-emerald-50/90 backdrop-blur-sm">
                   {settings?.instructions || "Register now, submit your proof, and return after approval to download your final QR invitation card."}
+                </div>
+              </CardContent>
+            </Card>
+
+            {/* ──── Interactive Route Map ──── */}
+            <Card className="glass-panel p-4 overflow-hidden rounded-[2rem] border-0 mb-6 w-full">
+              <CardHeader className="p-5 bg-slate-900 text-white rounded-t-[2rem]">
+                <CardTitle className="flex items-center gap-2 text-lg font-black uppercase tracking-[0.12em]">
+                  <MapIcon className="h-5 w-5 text-emerald-400 animate-pulse" />
+                  Event Location Route &amp; Directions
+                </CardTitle>
+              </CardHeader>
+              <CardContent className="p-0 relative h-[360px]">
+                {(() => {
+                  const mapLoc = settings?.mapLocation;
+                  const destLat = mapLoc?.lat ?? 32.4975;
+                  const destLng = mapLoc?.lng ?? 74.5361;
+                  const startLat = mapLoc?.startLat ?? 32.4850;
+                  const startLng = mapLoc?.startLng ?? 74.5300;
+                  const zoom = mapLoc?.zoom ?? 14;
+                  const venueName = mapLoc?.venueName ?? "Murray College Sialkot";
+                  const startName = mapLoc?.startName ?? "Starting Point";
+                  return (
+                    <MapContainer
+                      center={[destLat, destLng]}
+                      zoom={zoom}
+                      scrollWheelZoom={true}
+                      className="w-full h-full z-0 font-mono"
+                    >
+                      <TileLayer
+                        url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
+                        attribution='&copy; <a href="https://osm.org/copyright">OpenStreetMap</a>'
+                      />
+                      <Marker position={[destLat, destLng]}>
+                        <Popup className="font-bold text-emerald-900 font-sans">
+                          <span className="flex items-center gap-1.5"><CheckCircle2 className="h-4 w-4 text-emerald-500" /> {venueName}</span>
+                        </Popup>
+                      </Marker>
+                      <Marker position={[startLat, startLng]}>
+                        <Popup className="font-sans text-blue-800">
+                          📍 {startName}
+                        </Popup>
+                      </Marker>
+                      <Polyline
+                        positions={[[startLat, startLng], [destLat, destLng]]}
+                        color="#10b981"
+                        dashArray="6, 10"
+                        weight={5}
+                      />
+                    </MapContainer>
+                  );
+                })()}
+                <div className="absolute top-3 right-3 bg-white/95 backdrop-blur-md px-3 py-1.5 rounded-full text-xs font-bold text-emerald-900 z-[400] shadow-md border border-emerald-100 flex items-center gap-1.5">
+                  <RouteIcon className="h-3 w-3" />
+                  {settings?.mapLocation?.venueName ?? "Sialkot Route Path"}
                 </div>
               </CardContent>
             </Card>

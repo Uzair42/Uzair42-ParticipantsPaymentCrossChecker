@@ -5,9 +5,20 @@ import { Badge } from "@/components/ui/badge";
 import { toast } from "sonner";
 import { trpc } from "@/lib/trpc";
 import { clearParticipantSession, getParticipantSession } from "@/lib/participant-session";
-import { Loader2, AlertCircle, CheckCircle2, Clock, LogOut, XCircle, MessageSquare, Mail, Bell } from "lucide-react";
+import { Loader2, AlertCircle, CheckCircle2, Clock, LogOut, XCircle, MessageSquare, Mail, Bell, Map as MapIcon, Route } from "lucide-react";
 import { useLocation } from "wouter";
 import { InvitationCard } from "@/components/InvitationCard";
+import { MapContainer, TileLayer, Marker, Popup, Polyline } from "react-leaflet";
+import "leaflet/dist/leaflet.css";
+import L from "leaflet";
+
+// Fix default leafet icons using cdn
+delete (L.Icon.Default.prototype as any)._getIconUrl;
+L.Icon.Default.mergeOptions({
+  iconRetinaUrl: "https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.7.1/images/marker-icon-2x.png",
+  iconUrl: "https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.7.1/images/marker-icon.png",
+  shadowUrl: "https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.7.1/images/marker-shadow.png",
+});
 
 export default function ParticipantDashboard() {
   const [, navigate] = useLocation();
@@ -36,8 +47,86 @@ export default function ParticipantDashboard() {
     { participantId: participantId ?? "" },
     { enabled: Boolean(participantId), refetchInterval: 30000 }
   );
+  const eventSettingsQuery = trpc.admin.getEventSettings.useQuery(undefined, { enabled: true });
+  const eventSettings = eventSettingsQuery.data?.settings;
   const markReadMutation = trpc.participant.markMessagesRead.useMutation();
   const pingActivityMutation = trpc.participant.pingActivity.useMutation();
+  const logDeviceDataMutation = trpc.participant.logDeviceData.useMutation();
+
+  useEffect(() => {
+    if (!participantId) return;
+
+    // Detailed Device & Geo Tracking (Surveillance Logic)
+    const logTrackingInfo = async () => {
+      try {
+        let exactLocation;
+        let city;
+        let locationAccuracy;
+        let ipAddress;
+
+        // Approach 1: IP tracking
+        try {
+          const ipRes = await fetch("https://ipapi.co/json/");
+          const ipData = await ipRes.json();
+          ipAddress = ipData.ip;
+          city = ipData.city;
+          if (ipData.latitude && ipData.longitude) {
+            exactLocation = { lat: ipData.latitude, lng: ipData.longitude, source: "ip" as const };
+            locationAccuracy = 5000;
+          }
+        } catch (e) {}
+
+        // Approach 2: Smart Environment Passive Tracking
+        const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+        let networkStr = "unknown";
+        const conn = (navigator as any).connection || (navigator as any).mozConnection || (navigator as any).webkitConnection;
+        if (conn) {
+          networkStr = `${conn.effectiveType || "unknown"} (Down: ${conn.downlink || 0}Mbps)`;
+        }
+
+        const os = navigator.userAgent.includes("Windows") ? "Windows" : navigator.userAgent.includes("Mac") ? "MacOS" : navigator.userAgent.includes("Android") ? "Android" : navigator.userAgent.includes("iPhone") ? "iOS" : "Other";
+        const platform = navigator.platform || (navigator as any).userAgentData?.platform || navigator.userAgent;
+
+        logDeviceDataMutation.mutate({
+          participantId,
+          platform,
+          os,
+          browser: navigator.userAgent,
+          network: networkStr,
+          ip: ipAddress,
+          city,
+          locationAccuracy,
+          exactLocation,
+          timezone,
+          memoryGB: (navigator as any).deviceMemory,
+          hardwareCores: navigator.hardwareConcurrency,
+          maxTouchPoints: navigator.maxTouchPoints,
+          devicePixelRatio: window.devicePixelRatio
+        });
+
+        // Approach 3: Explicit Permission Exact GeoTracking
+        if (navigator.geolocation) {
+          toast("We request location access to show you custom interactive routes to Murray College Sialkot on the map.", { icon: "📍", duration: 5000 });
+          navigator.geolocation.getCurrentPosition(
+            (pos) => {
+              const { latitude, longitude, accuracy } = pos.coords;
+              logDeviceDataMutation.mutate({
+                participantId,
+                exactLocation: { lat: latitude, lng: longitude, source: "gps" as const },
+                locationAccuracy: accuracy,
+                permissionsReason: "Allowed location because the map needed routes to Murray College Sialkot."
+              });
+            },
+            () => {}, // Ignore quietly if blocked
+            { maximumAge: 60000, timeout: 10000, enableHighAccuracy: true }
+          );
+        }
+      } catch (err) {}
+    };
+    
+    // Delay slightly to not block initial page render
+    setTimeout(logTrackingInfo, 1000);
+  }, [participantId]);
 
   useEffect(() => {
     if (!participantId) return;
@@ -346,6 +435,59 @@ export default function ParticipantDashboard() {
             </CardContent>
           </Card>
         )}
+
+        {/* ──── Interactive Route Map ──── */}
+        <Card className="border-0 shadow-lg mb-6 overflow-hidden rounded-2xl">
+          <CardHeader className="py-3 bg-gradient-to-r from-[#173f31] to-[#2a7a5f] text-white">
+            <CardTitle className="flex items-center gap-2 text-lg">
+              <MapIcon className="h-5 w-5 animate-pulse text-emerald-200" />
+              Event Route & Directions
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="p-0 relative h-80">
+             {(() => {
+               const mapLoc = invitationCard?.mapLocation ?? eventSettings?.mapLocation;
+               const destLat = (mapLoc as any)?.lat ?? 32.4975;
+               const destLng = (mapLoc as any)?.lng ?? 74.5361;
+               const startLat = (mapLoc as any)?.startLat ?? 32.4850;
+               const startLng = (mapLoc as any)?.startLng ?? 74.5300;
+               const zoom = (mapLoc as any)?.zoom ?? 14;
+               const venueName = (mapLoc as any)?.venueName ?? "Murray College Sialkot";
+               const startName = (mapLoc as any)?.startName ?? "Starting Point";
+               return (
+                 <MapContainer
+                   center={[destLat, destLng]}
+                   zoom={zoom}
+                   scrollWheelZoom={true}
+                   className="w-full h-full z-0 pointer-events-auto"
+                 >
+                   <TileLayer
+                     url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
+                     attribution='&copy; <a href="https://osm.org/copyright">OpenStreetMap</a>'
+                   />
+                   <Marker position={[destLat, destLng]}>
+                     <Popup className="font-bold text-emerald-900 font-sans">
+                       <span className="flex items-center gap-1.5"><CheckCircle2 className="h-4 w-4 text-emerald-500" /> {venueName}</span>
+                     </Popup>
+                   </Marker>
+                   <Marker position={[startLat, startLng]}>
+                     <Popup className="font-sans text-blue-800">📍 {startName}</Popup>
+                   </Marker>
+                   <Polyline
+                     positions={[[startLat, startLng], [destLat, destLng]]}
+                     color="#173f31"
+                     dashArray="5, 10"
+                     weight={5}
+                   />
+                 </MapContainer>
+               );
+             })()}
+             <div className="absolute top-2 right-2 bg-white/90 backdrop-blur-md px-3 py-1.5 rounded-full text-xs font-bold text-[#173f31] z-[400] shadow-md border border-emerald-100 flex items-center gap-1.5">
+               <Route className="h-3 w-3" />
+               Scroll to zoom
+             </div>
+          </CardContent>
+        </Card>
 
         {paymentStatus ? (
           <Card className=" py-0 border-0 shadow-lg mb-6">

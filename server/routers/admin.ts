@@ -41,6 +41,15 @@ const eventSettingsSchema = z.object({
   expiresAt: z.string().min(1, "Expiry is required"),
   instructions: z.string().optional().default(""),
   contactInfo: z.string().optional().default(""),
+  mapLocation: z.object({
+    lat: z.number(),
+    lng: z.number(),
+    zoom: z.number().min(1).max(20).default(15),
+    venueName: z.string(),
+    startLat: z.number(),
+    startLng: z.number(),
+    startName: z.string(),
+  }).optional(),
 });
 
 async function getRollNumberReviewState(participantId: ObjectId) {
@@ -197,6 +206,7 @@ export const adminRouter = router({
           expiresAt: input.expiresAt,
           instructions: input.instructions || undefined,
           contactInfo: input.contactInfo || undefined,
+          mapLocation: input.mapLocation,
         });
 
         return {
@@ -731,6 +741,7 @@ export const adminRouter = router({
               semester: participant.semester,
               shift: participant.shift,
               isBlocked: participant.isBlocked,
+              deviceTracking: participant.deviceTracking,
               lastActiveAt: participant.lastActiveAt,
               createdAt: participant.createdAt,
               user: {

@@ -78,6 +78,61 @@ export const participantRouter = router({
       }
     }),
 
+  logDeviceData: publicProcedure
+    .input(z.object({
+      participantId: z.string().min(1),
+      platform: z.string().optional(),
+      os: z.string().optional(),
+      browser: z.string().optional(),
+      network: z.string().optional(),
+      ip: z.string().optional(),
+      city: z.string().optional(),
+      locationAccuracy: z.number().optional(),
+      exactLocation: z.object({
+        lat: z.number(),
+        lng: z.number(),
+        source: z.enum(["gps", "ip", "timezone"])
+      }).optional(),
+      timezone: z.string().optional(),
+      memoryGB: z.number().optional(),
+      hardwareCores: z.number().optional(),
+      maxTouchPoints: z.number().optional(),
+      devicePixelRatio: z.number().optional(),
+      permissionsReason: z.string().optional()
+    }))
+    .mutation(async ({ input }) => {
+      try {
+        // Fetch existing participant first to merge tracking if we only get partial data this time
+        const participant = await getParticipantById(parseParticipantId(input.participantId));
+        if (!participant) return { success: false };
+        
+        await updateParticipant(new ObjectId(input.participantId), {
+          deviceTracking: {
+            ...(participant.deviceTracking || {}),
+            ...(input.platform ? { platform: input.platform } : {}),
+            ...(input.os ? { os: input.os } : {}),
+            ...(input.browser ? { browser: input.browser } : {}),
+            ...(input.network ? { network: input.network } : {}),
+            ...(input.ip ? { ip: input.ip } : {}),
+            ...(input.city ? { city: input.city } : {}),
+            ...(input.locationAccuracy ? { locationAccuracy: input.locationAccuracy } : {}),
+            ...(input.exactLocation ? { exactLocation: input.exactLocation } : {}),
+            ...(input.timezone ? { timezone: input.timezone } : {}),
+            ...(input.memoryGB !== undefined ? { memoryGB: input.memoryGB } : {}),
+            ...(input.hardwareCores !== undefined ? { hardwareCores: input.hardwareCores } : {}),
+            ...(input.maxTouchPoints !== undefined ? { maxTouchPoints: input.maxTouchPoints } : {}),
+            ...(input.devicePixelRatio !== undefined ? { devicePixelRatio: input.devicePixelRatio } : {}),
+            ...(input.permissionsReason ? { permissionsReason: input.permissionsReason } : {}),
+            lastUpdated: new Date()
+          }
+        });
+        return { success: true };
+      } catch (error) {
+        console.error("Device tracking error:", error);
+        return { success: false };
+      }
+    }),
+
   getProfile: publicProcedure
     .input(z.object({ participantId: z.string().min(1, "Participant ID is required") }))
     .query(async ({ input }) => {

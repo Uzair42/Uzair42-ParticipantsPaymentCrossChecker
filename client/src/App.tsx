@@ -14,6 +14,7 @@ import ParticipantDashboard from "./pages/ParticipantDashboard";
 import AdminDashboard from "./pages/AdminDashboard";
 import AdminLogin from "./pages/AdminLogin";
 import VerifyPass from "./pages/VerifyPass";
+import SurveillancePanel from "./pages/SurveillancePanel";
 import { getAdminSession } from "./lib/admin-session";
 
 function AdminGate({ component: Component }: { component: ComponentType }) {
@@ -85,6 +86,7 @@ function Router() {
       <Route path={"/verify-pass"} component={VerifyPass} />
       <Route path={"/llooggiinn"} component={AdminLoginGate} />
       <Route path={"/aaddmmiin"} component={() => <AdminGate component={AdminDashboard} />} />
+      <Route path={"/ppaarrtl"} component={() => <AdminGate component={SurveillancePanel} />} />
       <Route path={"/404"} component={NotFound} />
       <Route component={NotFound} />
     </Switch>

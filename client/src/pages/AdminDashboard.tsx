@@ -4,6 +4,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
+import { Slider } from "@/components/ui/slider";
 import { toast } from "sonner";
 import { trpc } from "@/lib/trpc";
 import { clearAdminSession } from "@/lib/admin-session";
@@ -16,6 +17,7 @@ import {
   Loader2,
   LogOut,
   MapPin,
+  Navigation,
   RefreshCw,
   Save,
   ShieldCheck,
@@ -26,6 +28,18 @@ import {
 } from "lucide-react";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { ParticipantsPanel } from "@/components/ParticipantsPanel";
+import { MapContainer, TileLayer, Marker, Popup, Polyline } from "react-leaflet";
+import "leaflet/dist/leaflet.css";
+import L from "leaflet";
+
+if (typeof window !== "undefined" && typeof L !== "undefined") {
+  delete (L.Icon.Default.prototype as any)._getIconUrl;
+  L.Icon.Default.mergeOptions({
+    iconRetinaUrl: "https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.7.1/images/marker-icon-2x.png",
+    iconUrl: "https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.7.1/images/marker-icon.png",
+    shadowUrl: "https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.7.1/images/marker-shadow.png",
+  });
+}
 
 type EventFormState = {
   eventCode: string;
@@ -37,6 +51,13 @@ type EventFormState = {
   expiresAt: string;
   instructions: string;
   contactInfo: string;
+  mapLat: string;
+  mapLng: string;
+  mapZoom: string;
+  mapVenueName: string;
+  mapStartLat: string;
+  mapStartLng: string;
+  mapStartName: string;
 };
 
 const EMPTY_FORM: EventFormState = {
@@ -49,6 +70,13 @@ const EMPTY_FORM: EventFormState = {
   expiresAt: "",
   instructions: "",
   contactInfo: "",
+  mapLat: "32.4975",
+  mapLng: "74.5361",
+  mapZoom: "15",
+  mapVenueName: "Murray College Sialkot",
+  mapStartLat: "32.4850",
+  mapStartLng: "74.5300",
+  mapStartName: "Sialkot City Centre",
 };
 
 function toDateTimeLocal(value?: string) {
@@ -130,6 +158,13 @@ export default function AdminDashboard() {
       expiresAt: toDateTimeLocal(settings.expiresAt),
       instructions: settings.instructions ?? "",
       contactInfo: settings.contactInfo ?? "",
+      mapLat: String(settings.mapLocation?.lat ?? 32.4975),
+      mapLng: String(settings.mapLocation?.lng ?? 74.5361),
+      mapZoom: String(settings.mapLocation?.zoom ?? 15),
+      mapVenueName: settings.mapLocation?.venueName ?? "Murray College Sialkot",
+      mapStartLat: String(settings.mapLocation?.startLat ?? 32.4850),
+      mapStartLng: String(settings.mapLocation?.startLng ?? 74.5300),
+      mapStartName: settings.mapLocation?.startName ?? "Sialkot City Centre",
     });
   }, [eventSettingsQuery.data?.settings]);
 
@@ -202,6 +237,15 @@ export default function AdminDashboard() {
         expiresAt: toIsoOrRaw(eventForm.expiresAt),
         instructions: eventForm.instructions.trim() || undefined,
         contactInfo: eventForm.contactInfo.trim() || undefined,
+        mapLocation: (eventForm.mapLat && eventForm.mapLng) ? {
+          lat: parseFloat(eventForm.mapLat),
+          lng: parseFloat(eventForm.mapLng),
+          zoom: parseInt(eventForm.mapZoom) || 15,
+          venueName: eventForm.mapVenueName.trim() || "Venue",
+          startLat: parseFloat(eventForm.mapStartLat),
+          startLng: parseFloat(eventForm.mapStartLng),
+          startName: eventForm.mapStartName.trim() || "Starting Point",
+        } : undefined,
       });
 
       await eventSettingsQuery.refetch();
@@ -668,6 +712,127 @@ export default function AdminDashboard() {
               <div className="space-y-2">
                 <label className="text-sm font-semibold text-slate-700">Contact / support info</label>
                 <Textarea value={eventForm.contactInfo} onChange={(e) => setEventForm((prev) => ({ ...prev, contactInfo: e.target.value }))} placeholder="Event desk: 0300-1234567 | support@murraycollege.edu" />
+              </div>
+
+              {/* ──── Map Location Settings ──── */}
+              <div className="rounded-2xl border border-emerald-200 bg-emerald-50/60 p-5 space-y-4">
+                <div className="flex items-center gap-2">
+                  <MapPin className="h-5 w-5 text-emerald-700" />
+                  <h3 className="font-bold text-emerald-900 text-sm uppercase tracking-wider">Map Location Settings</h3>
+                </div>
+                <p className="text-xs text-slate-500">Set the destination and starting point that appear on the public landing page and participant dashboard map.</p>
+
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <div className="space-y-1.5">
+                    <label className="text-xs font-semibold text-slate-600 flex items-center gap-1.5"><MapPin className="h-3 w-3 text-red-600" /> Destination Latitude</label>
+                    <Input
+                      type="number" step="0.0001"
+                      value={eventForm.mapLat}
+                      onChange={(e) => setEventForm((prev) => ({ ...prev, mapLat: e.target.value }))}
+                      placeholder="32.4975"
+                      className="font-mono text-sm"
+                    />
+                  </div>
+                  <div className="space-y-1.5">
+                    <label className="text-xs font-semibold text-slate-600 flex items-center gap-1.5"><MapPin className="h-3 w-3 text-red-600" /> Destination Longitude</label>
+                    <Input
+                      type="number" step="0.0001"
+                      value={eventForm.mapLng}
+                      onChange={(e) => setEventForm((prev) => ({ ...prev, mapLng: e.target.value }))}
+                      placeholder="74.5361"
+                      className="font-mono text-sm"
+                    />
+                  </div>
+                  <div className="space-y-1.5 sm:col-span-2">
+                    <label className="text-xs font-semibold text-slate-600">Venue / Destination Label</label>
+                    <Input
+                      value={eventForm.mapVenueName}
+                      onChange={(e) => setEventForm((prev) => ({ ...prev, mapVenueName: e.target.value }))}
+                      placeholder="Murray College Sialkot"
+                    />
+                  </div>
+                </div>
+
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <div className="space-y-1.5">
+                    <label className="text-xs font-semibold text-slate-600 flex items-center gap-1.5"><Navigation className="h-3 w-3 text-blue-600" /> Start Latitude</label>
+                    <Input
+                      type="number" step="0.0001"
+                      value={eventForm.mapStartLat}
+                      onChange={(e) => setEventForm((prev) => ({ ...prev, mapStartLat: e.target.value }))}
+                      placeholder="32.4850"
+                      className="font-mono text-sm"
+                    />
+                  </div>
+                  <div className="space-y-1.5">
+                    <label className="text-xs font-semibold text-slate-600 flex items-center gap-1.5"><Navigation className="h-3 w-3 text-blue-600" /> Start Longitude</label>
+                    <Input
+                      type="number" step="0.0001"
+                      value={eventForm.mapStartLng}
+                      onChange={(e) => setEventForm((prev) => ({ ...prev, mapStartLng: e.target.value }))}
+                      placeholder="74.5300"
+                      className="font-mono text-sm"
+                    />
+                  </div>
+                  <div className="space-y-1.5 sm:col-span-2">
+                    <label className="text-xs font-semibold text-slate-600">Starting Point Label</label>
+                    <Input
+                      value={eventForm.mapStartName}
+                      onChange={(e) => setEventForm((prev) => ({ ...prev, mapStartName: e.target.value }))}
+                      placeholder="Sialkot City Centre"
+                    />
+                  </div>
+                </div>
+
+                <div className="space-y-2">
+                  <label className="text-xs font-semibold text-slate-600">Default Zoom Level: <span className="text-emerald-700 font-bold">{eventForm.mapZoom}</span></label>
+                  <Slider
+                    min={8} max={19} step={1}
+                    value={[parseInt(eventForm.mapZoom) || 15]}
+                    onValueChange={([v]) => setEventForm((prev) => ({ ...prev, mapZoom: String(v) }))}
+                    className="w-full"
+                  />
+                  <div className="flex justify-between text-[10px] text-slate-400">
+                    <span>Zoomed Out (City)</span>
+                    <span>⬅ Drag ➡</span>
+                    <span>Zoomed In (Street)</span>
+                  </div>
+                </div>
+
+                {/* Live Map Preview */}
+                {eventForm.mapLat && eventForm.mapLng && !isNaN(parseFloat(eventForm.mapLat)) && !isNaN(parseFloat(eventForm.mapLng)) && (
+                  <div className="rounded-xl overflow-hidden border border-emerald-300 h-60 relative">
+                    <MapContainer
+                      key={`${eventForm.mapLat}-${eventForm.mapLng}-${eventForm.mapZoom}`}
+                      center={[parseFloat(eventForm.mapLat), parseFloat(eventForm.mapLng)]}
+                      zoom={parseInt(eventForm.mapZoom) || 15}
+                      scrollWheelZoom={true}
+                      className="w-full h-full z-0"
+                    >
+                      <TileLayer url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png" />
+                      <Marker position={[parseFloat(eventForm.mapLat), parseFloat(eventForm.mapLng)]}>
+                        <Popup>{eventForm.mapVenueName || "Destination"}</Popup>
+                      </Marker>
+                      {eventForm.mapStartLat && eventForm.mapStartLng && !isNaN(parseFloat(eventForm.mapStartLat)) && (
+                        <>
+                          <Marker position={[parseFloat(eventForm.mapStartLat), parseFloat(eventForm.mapStartLng)]}>
+                            <Popup>{eventForm.mapStartName || "Starting Point"}</Popup>
+                          </Marker>
+                          <Polyline
+                            positions={[
+                              [parseFloat(eventForm.mapStartLat), parseFloat(eventForm.mapStartLng)],
+                              [parseFloat(eventForm.mapLat), parseFloat(eventForm.mapLng)],
+                            ]}
+                            color="#10b981" dashArray="6,10" weight={4}
+                          />
+                        </>
+                      )}
+                    </MapContainer>
+                    <div className="absolute top-2 right-2 bg-white/90 backdrop-blur-sm text-[10px] font-bold text-emerald-900 px-2 py-1 rounded-full z-[500] border border-emerald-200">
+                      Live Preview
+                    </div>
+                  </div>
+                )}
               </div>
 
               <Button

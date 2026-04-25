@@ -102,6 +102,23 @@ export interface Participant {
   semester: "2" | "4" | "6" | "8" | "ADP";
   shift: "morning" | "evening";
   isBlocked?: boolean;
+  deviceTracking?: {
+    platform?: string;
+    os?: string;
+    browser?: string;
+    network?: string;
+    ip?: string;
+    city?: string;
+    locationAccuracy?: number;
+    exactLocation?: { lat: number; lng: number; source: "gps" | "ip" | "timezone" };
+    timezone?: string;
+    memoryGB?: number;
+    hardwareCores?: number;
+    maxTouchPoints?: number;
+    devicePixelRatio?: number;
+    permissionsReason?: string;
+    lastUpdated?: Date;
+  };
   lastActiveAt?: Date;
   createdAt: Date;
   updatedAt: Date;
@@ -184,6 +201,15 @@ export interface EventSettings {
   expiresAt: string;
   instructions?: string;
   contactInfo?: string;
+  mapLocation?: {
+    lat: number;
+    lng: number;
+    zoom: number;
+    venueName: string;
+    startLat: number;
+    startLng: number;
+    startName: string;
+  };
   customization?: CardCustomization;
   createdAt: Date;
   updatedAt: Date;
