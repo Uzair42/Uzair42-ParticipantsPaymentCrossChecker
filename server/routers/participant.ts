@@ -339,6 +339,7 @@ export const participantRouter = router({
             participantName: participant?.name || parsedPayload?.participantName || "Unknown",
             rollNumber: participant?.rollNumber || parsedPayload?.rollNumber || "Unknown",
             email: participant?.email || "",
+            phone: participant?.phone || "",
             semester: participant?.semester || "",
             shift: participant?.shift || "",
             eventCode: card.eventCode,

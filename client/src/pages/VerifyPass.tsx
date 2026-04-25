@@ -5,7 +5,9 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { trpc } from "@/lib/trpc";
-import { AlertCircle, BadgeCheck, Camera, ImageUp, Loader2, QrCode, ShieldAlert, VideoOff } from "lucide-react";
+import { AlertCircle, BadgeCheck, Camera, CheckCircle2, User, Phone, BookOpen, Loader2, QrCode, ShieldAlert, VideoOff, Maximize } from "lucide-react";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Badge } from "@/components/ui/badge";
 
 type DetectResult = {
   rawValue?: string;
@@ -96,10 +98,8 @@ export default function VerifyPass() {
   const scanIntervalRef = useRef<number | null>(null);
   const detectorRef = useRef<BarcodeDetectorLike | null>(null);
   const lookup = useMemo(
-    () => extractLookup(
-      queryToken ? (typeof window !== "undefined" ? window.location.href : url.toString()) : lookupValue
-    ),
-    [lookupValue, queryToken, url]
+    () => extractLookup(lookupValue),
+    [lookupValue]
   );
 
   const verifyQuery = trpc.participant.verifyInvitationCard.useQuery(
@@ -112,7 +112,8 @@ export default function VerifyPass() {
     }
   );
 
-  const result = verifyQuery.data;
+  const isActiveLookup = Boolean(lookup.token || lookup.rawValue);
+  const result = isActiveLookup ? verifyQuery.data : undefined;
   const details = result?.details;
 
   // If lookup (from pasted text, camera, or direct URL) contains a token/raw value, explicitly trigger a refetch to ensure verification runs
@@ -270,130 +271,139 @@ export default function VerifyPass() {
   }
 
   return (
-    <div className="min-h-screen bg-[radial-gradient(circle_at_top,#d1fae5_0%,transparent_22%),linear-gradient(180deg,#f8fafc_0%,#f5efe2_100%)] px-4 py-10">
-      <div className="mx-auto max-w-5xl space-y-6">
-        <Card className="border-0 bg-[linear-gradient(135deg,#12372a_0%,#1e5b44_52%,#d97706_100%)] text-white shadow-[0_24px_80px_rgba(18,55,42,0.25)]">
-          <CardContent className="p-8">
-            <div className="inline-flex items-center rounded-full border border-white/20 bg-white/10 px-3 py-1 text-xs font-semibold uppercase tracking-[0.24em]">
-              Public QR verification
+    <div className="min-h-screen bg-[radial-gradient(circle_at_top,#d1fae5_0%,transparent_22%),linear-gradient(180deg,#f8fafc_0%,#f5efe2_100%)] px-3 py-6 sm:px-4 sm:py-10">
+      <div className="mx-auto max-w-5xl space-y-4 sm:space-y-6">
+        <Card className="border-0 bg-transparent shadow-none">
+          <CardContent className="p-0 text-center flex flex-col items-center">
+            <div className="inline-flex items-center rounded-full border border-emerald-500/30 bg-emerald-500/10 px-3 py-1.5 sm:px-4 text-[10px] sm:text-xs font-semibold uppercase tracking-[0.24em] text-emerald-800 backdrop-blur-md mb-4 sm:mb-6 shadow-sm">
+              <ShieldAlert className="w-3 h-3 sm:w-4 sm:h-4 mr-1.5 sm:mr-2" /> Security Scan Portal
             </div>
-            <h1 className="mt-5 text-4xl font-black uppercase tracking-[0.08em]">Verify invitation pass</h1>
-            <p className="mt-4 max-w-3xl text-sm leading-7 text-emerald-50/90">
-              Scan the QR code or paste the scanned text below to confirm whether this participant currently has a valid approved invitation card.
+            <h1 className="text-3xl sm:text-4xl md:text-5xl font-black uppercase tracking-[0.08em] text-slate-800 drop-shadow-sm">
+              Verify Pass
+            </h1>
+            <p className="mt-3 sm:mt-4 max-w-2xl text-sm sm:text-base leading-relaxed text-slate-600 px-2">
+              Aim your camera at the participant's QR pass to automatically verify ticket authenticity and unlock access.
             </p>
           </CardContent>
         </Card>
 
-        <Card className="border-0 bg-white/90 shadow-xl">
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2 text-slate-900">
-              <QrCode className="h-5 w-5 text-emerald-700" />
-              QR lookup
-            </CardTitle>
-            <CardDescription>
-              Paste the scanned QR link, token, or raw QR data here if your scanner does not open this page automatically.
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            <div className="grid gap-4 lg:grid-cols-[1.15fr_0.85fr]">
-              <div className="space-y-4">
-                <div className="rounded-2xl border border-slate-200 bg-slate-950 p-4 text-white">
-                  <div className="flex flex-wrap items-center justify-between gap-3">
-                    <div>
-                      <p className="text-xs font-bold uppercase tracking-[0.22em] text-emerald-200">Live scanner</p>
-                      <p className="mt-1 text-sm text-slate-200">Use your camera to read the pass directly.</p>
-                    </div>
-                    <div className="flex gap-2">
-                      <Button
-                        onClick={startCamera}
-                        disabled={!scannerSupported || isStartingCamera}
-                        className="bg-emerald-600 text-white hover:bg-emerald-700"
-                      >
-                        {isStartingCamera ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Camera className="mr-2 h-4 w-4" />}
-                        Start camera
-                      </Button>
-                      <Button
-                        variant="outline"
-                        onClick={stopCamera}
-                        disabled={!isCameraActive}
-                        className="border-white/20 bg-white/5 text-white hover:bg-white/10"
-                      >
-                        <VideoOff className="mr-2 h-4 w-4" />
-                        Stop
-                      </Button>
-                    </div>
-                  </div>
-                  <div className="mt-4 overflow-hidden rounded-2xl border border-white/10 bg-black">
-                    <video ref={videoRef} className="aspect-video w-full object-cover" playsInline muted autoPlay />
-                  </div>
+        <div className="w-full flex justify-center">
+           <Card className="border-0 bg-white/90 shadow-2xl overflow-hidden max-w-2xl w-full rounded-2xl sm:rounded-3xl">
+            <CardHeader className="bg-slate-900 text-white rounded-t-2xl sm:rounded-t-3xl p-4 sm:p-6 pb-4 sm:pb-6">
+              <div className="flex flex-col sm:flex-row items-center justify-between gap-4">
+                <CardTitle className="flex items-center gap-2 sm:gap-3 text-base sm:text-lg font-bold tracking-wide w-full sm:w-auto justify-center sm:justify-start">
+                  <Maximize className="h-4 w-4 sm:h-5 sm:w-5 text-emerald-400" />
+                  Live Camera Scanner
+                </CardTitle>
+                <div className="flex w-full sm:w-auto gap-2">
+                  <Button
+                    onClick={startCamera}
+                    disabled={!scannerSupported || isStartingCamera}
+                    className="flex-1 sm:flex-none bg-emerald-500 text-white hover:bg-emerald-600 rounded-full h-10 sm:h-9 px-3 sm:px-4 text-[11px] sm:text-xs tracking-wider uppercase font-bold"
+                  >
+                    {isStartingCamera ? <Loader2 className="mr-1.5 sm:mr-2 h-4 w-4 animate-spin" /> : <Camera className="mr-1.5 sm:mr-2 h-4 w-4" />}
+                    Start
+                  </Button>
+                  <Button
+                    variant="outline"
+                    onClick={stopCamera}
+                    disabled={!isCameraActive}
+                    className="flex-1 sm:flex-none border-white/20 bg-white/10 text-white hover:bg-white/20 rounded-full h-10 sm:h-9 px-3 sm:px-4 text-[11px] sm:text-xs tracking-wider uppercase font-bold"
+                  >
+                    <VideoOff className="mr-1.5 sm:mr-2 h-4 w-4" /> Stop
+                  </Button>
                 </div>
-
-                {/* <div className="rounded-2xl border border-slate-200 bg-slate-50 p-4">
-                  <p className="text-xs font-bold uppercase tracking-[0.22em] text-slate-500">Image scan</p>
-                  <p className="mt-1 text-sm text-slate-600">Upload a screenshot or photo of the QR code.</p>
-                  <label className="mt-4 inline-flex cursor-pointer items-center rounded-md bg-[#173f31] px-4 py-2 text-sm font-medium text-white hover:bg-[#0f2b21]">
-                    {isReadingImage ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <ImageUp className="mr-2 h-4 w-4" />}
-                    Upload QR image
-                    <input
-                      type="file"
-                      accept="image/*"
-                      className="hidden"
-                      onChange={(e) => {
-                        const file = e.target.files?.[0] || null;
-                        void handleImageUpload(file);
-                        e.currentTarget.value = "";
-                      }}
-                    />
-                  </label>
-                </div> */}
               </div>
+            </CardHeader>
 
-              <div className="space-y-3 rounded-2xl border border-slate-200 bg-slate-50 p-4">
-                <p className="text-xs font-bold uppercase tracking-[0.22em] text-slate-500">Scanner status</p>
-                <p className="text-sm text-slate-700">
-                  {scannerSupported
-                    ? "Browser QR detection is available. You can scan by camera, image, or pasted text."
-                    : "This browser does not support built-in QR detection. Use pasted scanner text as fallback."}
-                </p>
-                {scannerMessage ? (
-                  <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-900">
-                    {scannerMessage}
-                  </div>
-                ) : null}
-                {scannerError ? (
-                  <div className="rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-900">
-                    {scannerError}
-                  </div>
-                ) : null}
-              </div>
-            </div>
+            <CardContent className="bg-slate-900 p-0">
+               <div className="relative w-full aspect-square md:aspect-[4/3] bg-black overflow-hidden flex items-center justify-center border-t border-b border-slate-800">
+                  {!isCameraActive && !isStartingCamera && (
+                    <div className="absolute inset-0 flex flex-col items-center justify-center text-slate-500 gap-4">
+                      <Camera className="w-16 h-16 opacity-30 animate-pulse" />
+                      <p className="text-sm font-semibold uppercase tracking-widest text-white/50">Camera is off</p>
+                    </div>
+                  )}
+                  {isStartingCamera && (
+                     <div className="absolute inset-0 flex flex-col items-center justify-center text-emerald-500 gap-4">
+                      <Loader2 className="w-12 h-12 animate-spin" />
+                      <p className="text-xs font-semibold uppercase tracking-widest text-emerald-400/80">Accessing Camera...</p>
+                    </div>
+                  )}
+                  <video 
+                    ref={videoRef} 
+                    className={`w-full h-full object-cover transition-opacity duration-500 ${isCameraActive ? 'opacity-100' : 'opacity-0'}`} 
+                    playsInline 
+                    muted 
+                    autoPlay 
+                  />
+                  
+                  {isCameraActive && (
+                    <div className="absolute inset-0 pointer-events-none">
+                       {/* Scanner Overlay Box */}
+                       <div className="absolute top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2 w-64 h-64 border-2 border-emerald-500 shadow-[0_0_0_9999px_rgba(0,0,0,0.6)] rounded-xl" />
+                       <div className="absolute top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2 w-64 h-64 border-2 border-white/20 rounded-xl" />
+                    </div>
+                  )}
+               </div>
 
-            <Textarea
-              value={lookupValue}
-              onChange={(e) => setLookupValue(e.target.value)}
-              onPaste={(e: React.ClipboardEvent<HTMLTextAreaElement>) => {
-                const pasted = e.clipboardData?.getData("text") || "";
-                if (pasted) {
-                  e.preventDefault();
-                  setLookupValue(pasted);
-                }
-              }}
-              placeholder="Paste scanned QR content here..."
-              className="min-h-28"
-            />
-            <div className="flex flex-wrap gap-3">
-              <Button
-                onClick={() => verifyQuery.refetch()}
-                disabled={!lookup.token && !lookup.rawValue}
-                className="bg-[#173f31] text-white hover:bg-[#0f2b21]"
-              >
-                {verifyQuery.isFetching ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <QrCode className="mr-2 h-4 w-4" />}
-                Verify QR
-              </Button>
-              <Input value={lookup.token} readOnly placeholder="Detected token will appear here" />
-            </div>
-          </CardContent>
-        </Card>
+                <div className="p-4 bg-slate-100">
+                  {scannerMessage ? (
+                    <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-900 flex items-center gap-2">
+                       <CheckCircle2 className="w-4 h-4 text-emerald-600" /> {scannerMessage}
+                    </div>
+                  ) : scannerError ? (
+                    <div className="rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-900 flex items-center gap-2">
+                       <AlertCircle className="w-4 h-4 text-red-600" /> {scannerError}
+                    </div>
+                  ) : (
+                    <p className="text-sm text-slate-500 text-center">
+                     {scannerSupported ? "Point camera strictly at the QR bounding box." : "Please use manual fallback text entry."}
+                    </p>
+                  )}
+               </div>
+            </CardContent>
+          </Card>
+        </div>
+
+        <div className="w-full flex justify-center mt-8">
+           <details className="group max-w-2xl w-full bg-white rounded-2xl border border-slate-200 shadow-sm">
+             <summary className="flex cursor-pointer items-center justify-between p-4 font-semibold text-slate-700 marker:content-none hover:bg-slate-50 rounded-2xl transition">
+               <span className="flex items-center gap-2">
+                 <QrCode className="h-5 w-5 text-slate-400" />
+                 Manual QR Token Lookup (Advanced)
+               </span>
+               <span className="transition group-open:rotate-180">
+                  <svg fill="none" height="24" shapeRendering="geometricPrecision" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.5" viewBox="0 0 24 24" width="24"><path d="M6 9l6 6 6-6"></path></svg>
+                </span>
+             </summary>
+             <div className="px-4 pb-4 bg-slate-50 rounded-b-2xl border-t border-slate-100 pt-4">
+                <Textarea
+                  value={lookupValue}
+                  onChange={(e) => setLookupValue(e.target.value)}
+                  onPaste={(e: React.ClipboardEvent<HTMLTextAreaElement>) => {
+                    const pasted = e.clipboardData?.getData("text") || "";
+                    if (pasted) {
+                      e.preventDefault();
+                      setLookupValue(pasted);
+                    }
+                  }}
+                  placeholder="Paste scanned QR content or URL here..."
+                  className="min-h-24 bg-white"
+                />
+                <div className="pt-4 flex flex-wrap gap-3">
+                  <Button
+                    onClick={() => verifyQuery.refetch()}
+                    disabled={!lookup.token && !lookup.rawValue}
+                    className="bg-[#173f31] text-white hover:bg-[#0f2b21]"
+                  >
+                    {verifyQuery.isFetching ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <QrCode className="mr-2 h-4 w-4" />}
+                    Manual Verify
+                  </Button>
+                </div>
+             </div>
+           </details>
+        </div>
 
         {verifyQuery.isLoading || verifyQuery.isFetching ? (
           <Card className="border-0 bg-white/90 shadow-xl">
@@ -404,62 +414,95 @@ export default function VerifyPass() {
           </Card>
         ) : null}
 
-        {result ? (
-          <Card className="bg-[#a1bab5] border-0 shadow-xl">
-            <CardHeader>
-              <CardTitle className="animate-bounce flex text-4xl text items-center gap-3 text-slate-900">
-                {result.valid ? (
-                  <BadgeCheck className="animate-pulse h-6 w-6 text-emerald-600" />
-                ) : (
-                  <ShieldAlert className="h-6 w-6 text-red-600" />
-                )}
-                {result.valid ? "Valid approved pass" : "Pass is not valid"}
-              </CardTitle>
-              <CardDescription>{result.reason}</CardDescription>
-            </CardHeader>
-            {details ? (
-              <CardContent className="grid gap-4 sm:grid-cols-2">
-                <div className="rounded-2xl border border-slate-200 p-4">
-                  <p className="text-xs font-bold uppercase tracking-[0.22em] text-slate-500">Participant</p>
-                  <p className="mt-2 text-lg font-bold text-slate-900">{details.participantName}</p>
-                  <p className="mt-1 text-sm text-slate-600">{details.email || "Email not available"}</p>
-                </div>
-                <div className="rounded-2xl border border-slate-200 p-4">
-                  <p className="text-xs font-bold uppercase tracking-[0.22em] text-slate-500">Roll Number</p>
-                  <p className="mt-2 text-lg font-bold text-slate-900">{details.rollNumber}</p>
-                  <p className="mt-1 text-sm text-slate-600">Status: {details.status}</p>
-                </div>
-                <div className="rounded-2xl border border-slate-200 p-4">
-                  <p className="text-xs font-bold uppercase tracking-[0.22em] text-slate-500">Event</p>
-                  <p className="mt-2 text-lg font-bold text-slate-900">{details.eventTitle}</p>
-                  <p className="mt-1 text-sm text-slate-600">{details.eventSubtitle || details.eventCode}</p>
-                </div>
-                <div className="rounded-2xl border border-slate-200 p-4">
-                  <p className="text-xs font-bold uppercase tracking-[0.22em] text-slate-500">Schedule</p>
-                  <p className="mt-2 text-sm font-semibold text-slate-900">{formatDateTime(details.eventDate)}</p>
-                  <p className="mt-1 text-sm text-slate-600">{details.venue}</p>
-                </div>
-                <div className="rounded-2xl border border-slate-200 p-4">
-                  <p className="text-xs font-bold uppercase tracking-[0.22em] text-slate-500">Card Expiry</p>
-                  <p className="mt-2 text-sm font-semibold text-slate-900">{formatDateTime(details.expiresAt)}</p>
-                </div>
-                <div className="rounded-2xl border border-slate-200 p-4">
-                  <p className="text-xs font-bold uppercase tracking-[0.22em] text-slate-500">QR Token</p>
-                  <p className="mt-2 break-all font-mono text-xs text-slate-700">{details.qrToken}</p>
-                </div>
-                <div className="rounded-2xl border border-slate-200 p-4 sm:col-span-2">
-                  <p className="text-xs font-bold uppercase tracking-[0.22em] text-slate-500">QR Data</p>
-                  <p className="mt-2 break-all font-mono text-xs leading-6 text-slate-700">{details.rawValue}</p>
-                </div>
-              </CardContent>
-            ) : (
-              <CardContent className="flex items-center gap-3 p-6 text-sm text-slate-600">
-                <AlertCircle className="h-5 w-5 text-amber-600" />
-                No stored invitation card matches this QR code.
-              </CardContent>
-            )}
-          </Card>
-        ) : null}
+        <Dialog open={!!result && isActiveLookup} onOpenChange={(open) => {
+          if (!open) {
+            setLookupValue("");
+            // Clear the URL to prevent refresh scans
+            if (typeof window !== "undefined") {
+              window.history.replaceState({}, document.title, window.location.pathname);
+            }
+          }
+        }}>
+          <DialogContent className={`max-w-xl transition-all duration-300 border-none sm:rounded-3xl shadow-2xl overflow-hidden p-0 ${result?.valid ? 'bg-gradient-to-br from-white to-emerald-50/50' : 'bg-gradient-to-br from-white to-red-50/50'}`}>
+            <div className={`h-3 w-full ${result?.valid ? 'bg-emerald-500' : 'bg-red-500'}`} />
+            
+            <div className="p-5 sm:p-8 pt-6">
+              <div className="flex flex-col items-center text-center">
+                 <div className={`p-3 sm:p-4 rounded-full mb-3 sm:mb-4 shadow-lg ${result?.valid ? 'bg-emerald-100 text-emerald-600 shadow-emerald-500/20' : 'bg-red-100 text-red-600 shadow-red-500/20 animate-pulse'}`}>
+                    {result?.valid ? (
+                      <BadgeCheck className="h-10 w-10 sm:h-12 sm:w-12" />
+                    ) : (
+                      <ShieldAlert className="h-10 w-10 sm:h-12 sm:w-12" />
+                    )}
+                 </div>
+                 
+                 <DialogTitle className={`text-2xl sm:text-3xl font-black uppercase tracking-wider ${result?.valid ? 'text-emerald-950' : 'text-red-950'}`}>
+                    {result?.valid ? "Access Granted" : "Invalid Pass"}
+                 </DialogTitle>
+                 <DialogDescription className="mt-2 sm:mt-3 text-base sm:text-lg font-medium text-slate-600 max-w-sm mb-4 sm:mb-6">
+                    {result?.reason}
+                 </DialogDescription>
+              </div>
+
+               {details && result?.valid && (
+                 <div className="bg-white rounded-xl sm:rounded-2xl p-4 sm:p-6 shadow-[0_10px_40px_rgba(0,0,0,0.05)] border border-slate-100 sm:mt-2 space-y-4 sm:space-y-6">
+                    <div className="text-center pb-4 sm:pb-6 border-b border-slate-100">
+                      <p className="text-[10px] sm:text-xs font-bold uppercase tracking-widest text-emerald-500 mb-1 sm:mb-2">Welcome</p>
+                      <h2 className="text-xl sm:text-2xl font-bold text-slate-800">{details.participantName}</h2>
+                      <p className="text-slate-500 text-xs sm:text-sm mt-1 font-medium">{details.rollNumber} • Semester {details.semester || "Unknown"}</p>
+                    </div>
+                    
+                    <div className="grid grid-cols-2 gap-y-4 sm:gap-y-6 gap-x-3 sm:gap-x-4">
+                       <div className="flex flex-col gap-1 items-start">
+                         <div className="flex items-center gap-1.5 text-[10px] sm:text-xs font-bold uppercase tracking-widest text-slate-400">
+                            <BookOpen className="w-3 h-3" /> Event Target
+                         </div>
+                         <p className="text-sm sm:text-base font-semibold text-slate-800 break-words line-clamp-2">{details.eventTitle}</p>
+                       </div>
+                       
+                       <div className="flex flex-col gap-1 items-start">
+                         <div className="flex items-center gap-1.5 text-[10px] sm:text-xs font-bold uppercase tracking-widest text-slate-400">
+                            <Phone className="w-3 h-3" /> Phone
+                         </div>
+                         <p className="text-sm sm:text-base font-semibold text-slate-800">{details.phone || "N/A"}</p>
+                       </div>
+
+                       <div className="flex flex-col gap-1 items-start">
+                         <div className="flex items-center gap-1.5 text-[10px] sm:text-xs font-bold uppercase tracking-widest text-slate-400">
+                            <User className="w-3 h-3" /> Shift
+                         </div>
+                         <p className="text-sm sm:text-base font-semibold text-slate-800 capitalize">{details.shift || "N/A"}</p>
+                       </div>
+
+                       <div className="flex flex-col gap-1 items-start">
+                         <div className="flex items-center gap-1.5 text-[10px] sm:text-xs font-bold uppercase tracking-widest text-slate-400">
+                            <CheckCircle2 className="w-3 h-3" /> Payment Status
+                         </div>
+                         <Badge className="bg-emerald-500 hover:bg-emerald-600 text-[10px] sm:text-xs uppercase px-2">{details.status}</Badge>
+                       </div>
+                    </div>
+                 </div>
+               )}
+
+               {details && !result?.valid && (
+                 <div className="bg-white rounded-xl sm:rounded-2xl p-4 sm:p-6 shadow-sm border border-red-100 mt-4">
+                    <p className="text-xs sm:text-sm text-red-800 text-center">
+                      This QR tag resolved to the system, but the pass properties failed validation rules. Do not allow entry.
+                    </p>
+                    <div className="mt-4 p-2 sm:p-3 bg-red-50 rounded-lg sm:rounded-xl text-[10px] sm:text-xs text-red-950 truncate font-mono text-center">
+                      Target: {details.participantName || 'Unknown'} / {details.rollNumber || 'Unknown'}
+                    </div>
+                 </div>
+               )}
+            </div>
+            
+            <div className="p-3 sm:p-4 bg-slate-50 border-t border-slate-100 flex justify-center">
+               <Button onClick={() => setLookupValue("")} className="w-full max-w-sm rounded-lg sm:rounded-xl py-5 sm:py-6 text-sm sm:text-base font-bold uppercase tracking-widest bg-slate-900 hover:bg-slate-800">
+                 Done · Scan Next
+               </Button>
+            </div>
+          </DialogContent>
+        </Dialog>
       </div>
     </div>
   );

@@ -21,7 +21,7 @@ import {
 } from "lucide-react";
 import { useLocation } from "wouter";
 
-const control="https://eventpaymentverification-production.up.railway.app/llooggiinn"
+const control = "https://eventpaymentverification-production.up.railway.app/llooggiinn"
 function formatDateTime(value?: string) {
   if (!value) return "To be announced";
   const date = new Date(value);
@@ -78,7 +78,7 @@ export default function Home() {
         <div className="mx-auto flex max-w-7xl flex-col gap-4 px-4 py-3 sm:px-6 lg:flex-row lg:items-center lg:justify-between lg:px-8">
           <div className="flex items-center gap-3">
             <div className="animate-pulse  flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-[#018790] text-white shadow-2xl shadow-purple-200">
-              <BuildingIcon  className="h-300 w-330 sm:w-20 sm:h-20 md:w-24 md:h-24 lg:w-32 lg:h-32" />
+              <BuildingIcon className="h-300 w-330 sm:w-20 sm:h-20 md:w-24 md:h-24 lg:w-32 lg:h-32" />
             </div>
             <div className="min-w-0">
               <p className="text-[11px] font-bold uppercase tracking-[0.28em] text-emerald-800 sm:text-xs">Bicho Gang 7.0</p>
@@ -89,16 +89,16 @@ export default function Home() {
           </div>
 
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between lg:justify-end">
-            
+
             <div className=" animate-pulse  stroke-blue-900 flex gap-2">
               <Button
                 onClick={() => navigate("/verify-pass")}
                 variant="outline"
                 className="h-10 text-amber-700 flex-1 stroke-blue-900 rounded-full border-emerald-200 bg-amber-700 px-4 text-xs  font-bold uppercase tracking-[0.14em] text-white sm:flex-none hover:bg-[#5C6F2B] hover:text-white"
               >
-                Verify QR Code 
+                Verify QR Code
               </Button>
-              
+
             </div>
           </div>
         </div>
@@ -107,7 +107,7 @@ export default function Home() {
       <main className="relative mx-auto max-w-7xl px-4 py-8 sm:px-6 sm:py-10 lg:px-8 lg:py-12">
         <section className="grid gap-8 lg:grid-cols-[1.08fr_0.92fr] lg:items-center">
           <div className="animate-rise-in">
-           
+
             <div className="glass-panel inline-flex max-w-full items-center gap-2 rounded-full px-4 py-2 text-[11px] font-bold uppercase tracking-[0.22em] text-amber-950 sm:text-xs">
               <Zap className="h-4 w-4 shrink-0 text-amber-600" />
               Fast registration • QR cards • downloadable passes
@@ -123,7 +123,7 @@ export default function Home() {
               Students can register in seconds, return to their dashboard later, and download a polished invitation card in image
               or PDF format after approval.
             </p>
- <div className="animate-bounce glass-panel inline-flex max-w-full items-center gap-2 rounded-full px-4 py-2 text-[11px] font-bold uppercase tracking-[0.22em] text-amber-950 sm:text-xs">
+            <div className="animate-bounce glass-panel inline-flex max-w-full items-center gap-2 rounded-full px-4 py-2 text-[11px] font-bold uppercase tracking-[0.22em] text-amber-950 sm:text-xs">
               {teamCode}
             </div>
             <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:flex-wrap">
@@ -141,7 +141,7 @@ export default function Home() {
               >
                 {participantSession ? "Continue your dashboard" : "Open existing dashboard"}
               </Button>
-             
+
             </div>
 
             <div className="mt-8 grid gap-4 sm:grid-cols-3">
@@ -249,44 +249,44 @@ export default function Home() {
         </div>
 
         <div className="flex justify-center w-full max-w-[1200px] mx-auto overflow-hidden rounded-3xl backdrop-blur-sm bg-white/30 border border-white/40 p-4 sm:p-8 shadow-[0_20px_50px_rgba(8,112,184,0.07)]">
-           <div className="w-full relative group transform transition-transform duration-700">
-             <div className="pointer-events-none scale-[0.55] sm:scale-75 lg:scale-100 origin-top flex justify-center pb-[250px] sm:pb-[150px] lg:pb-0 transition-all duration-500 ease-in-out">
-               <InvitationCard
-                  participantName="Alex Morgan"
-                  participantEmail="alex@example.com"
-                  rollNumber="REG-2026-X9Y"
-                  semester="8"
-                  shift="morning"
-                  qrCodeValue="demo-qr-token"
-                  eventCode={settings?.eventCode || "DEV-MODE"}
-                  eventTitle={settings?.eventTitle || "Bicho Gang 7.0"}
-                  eventSubtitle={settings?.eventSubtitle || "Official Pass"}
-                  eventDate={settings?.eventDate || new Date().toISOString()}
-                  eventTime={settings?.eventTime || "18:00"}
-                  venue={settings?.venue || "Murray College Auditorium"}
-                  expiresAt={settings?.expiresAt || new Date(Date.now() + 86400000).toISOString()}
-                  instructions="Valid for one immediate entry only."
-                  contactInfo="bicho@example.com"
-                  hideDesignSelector={true}
-                  forcePreferences={{
-                    layout: layouts[activeLayoutIndex],
-                    colorScheme: colors[activeColorIndex],
-                    borderStyle: "none",
-                    exportFormat: "pdf"
-                  }}
-               />
-             </div>
-             
-             {/* Dynamic Layout & Color Information Overlay */}
-             <div className="absolute -bottom-2 sm:bottom-4 left-1/2 -translate-x-1/2 bg-black/70 backdrop-blur-md shadow-xl text-white px-6 py-3 rounded-full font-bold uppercase tracking-[0.2em] text-[10px] sm:text-xs flex flex-col sm:flex-row items-center gap-2 sm:gap-4 transition-all duration-300 transform group-hover:-translate-y-2">
-                <span className="text-emerald-300 flex items-center gap-2">
-                  <Palette className="w-3 h-3" /> {COLOR_SCHEMES[colors[activeColorIndex]]?.label || "Color"}
-                </span>
-                <span className="hidden sm:inline opacity-30">•</span>
-                <span className="text-amber-300 flex items-center gap-2">
-                  <Ticket className="w-3 h-3" /> {LAYOUT_OPTIONS[layouts[activeLayoutIndex]]?.label || "Layout"}
-                </span>
-             </div>
+          <div className="w-full relative group transform transition-transform duration-700">
+            <div className="pointer-events-none scale-[0.55] sm:scale-75 lg:scale-100 origin-top flex justify-center pb-[250px] sm:pb-[150px] lg:pb-0 transition-all duration-500 ease-in-out">
+              <InvitationCard
+                participantName="Alex Morgan"
+                participantEmail="alex@example.com"
+                rollNumber="REG-2026-X9Y"
+                semester="8"
+                shift="morning"
+                qrCodeValue="demo-qr-token"
+                eventCode={settings?.eventCode || "DEV-MODE"}
+                eventTitle={settings?.eventTitle || "Bicho Gang 7.0"}
+                eventSubtitle={settings?.eventSubtitle || "Official Pass"}
+                eventDate={settings?.eventDate || new Date().toISOString()}
+                eventTime={settings?.eventTime || "18:00"}
+                venue={settings?.venue || "Murray College Auditorium"}
+                expiresAt={settings?.expiresAt || new Date(Date.now() + 86400000).toISOString()}
+                instructions="Valid for one immediate entry only."
+                contactInfo="bicho@example.com"
+                hideDesignSelector={true}
+                forcePreferences={{
+                  layout: layouts[activeLayoutIndex],
+                  colorScheme: colors[activeColorIndex],
+                  borderStyle: "none",
+                  exportFormat: "pdf"
+                }}
+              />
+            </div>
+
+            {/* Dynamic Layout & Color Information Overlay */}
+            <div className="absolute -bottom-2 sm:bottom-4 left-1/2 -translate-x-1/2 bg-black/70 backdrop-blur-md shadow-xl text-white px-6 py-3 rounded-full font-bold uppercase tracking-[0.2em] text-[10px] sm:text-xs flex flex-col sm:flex-row items-center gap-2 sm:gap-4 transition-all duration-300 transform group-hover:-translate-y-2">
+              <span className="text-emerald-300 flex items-center gap-2">
+                <Palette className="w-3 h-3" /> {COLOR_SCHEMES[colors[activeColorIndex]]?.label || "Color"}
+              </span>
+              <span className="hidden sm:inline opacity-30">•</span>
+              <span className="text-amber-300 flex items-center gap-2">
+                <Ticket className="w-3 h-3" /> {LAYOUT_OPTIONS[layouts[activeLayoutIndex]]?.label || "Layout"}
+              </span>
+            </div>
           </div>
         </div>
       </section>
@@ -296,11 +296,11 @@ export default function Home() {
           <div className="flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between">
             <div className="flex items-center gap-3">
               <div className=" animate-bounce flex h-10 w-10 items-center justify-center rounded-2xl bg-[#173f31] text-white shadow-md shadow-emerald-950/15">
-                <BuildingIcon  className="w-10 h-10 md:w-24 md:h-24 lg:w-32 lg:h-32" />
+                <BuildingIcon className="w-10 h-10 md:w-24 md:h-24 lg:w-32 lg:h-32" />
               </div>
               <div>
                 <p className="text-xs font-bold uppercase tracking-[0.24em] text-emerald-800">Bicho Gang 7.0</p>
-                <p className="font-display text-sm font-black uppercase tracking-[0.08em] text-slate-900">Murray College Pass Desk</p>
+                <p className="font-display text-sm font-black uppercase tracking-[0.08em] text-slate-900">Murray Colleg<a href={`${control}`}>e</a> Pass Desk</p>
               </div>
             </div>
 
