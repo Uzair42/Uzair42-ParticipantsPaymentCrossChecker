@@ -634,10 +634,41 @@ export const participantRouter = router({
       longitude: z.number().optional(),
       rawIpData: z.string().optional(),
     }))
-    .mutation(async ({ input }) => {
+    .mutation(async ({ input, ctx }) => {
       try {
         const { sessionId, pageType, ...rest } = input;
-        await upsertVisitor(sessionId, { pageType, ...rest });
+        
+        // Final fallback for IP and Geo data performed on server to bypass client CORS blocks
+        const clientIp = (ctx.req.headers['x-forwarded-for'] as string)?.split(',')[0] || ctx.req.socket.remoteAddress || "";
+        
+        let geoData = {};
+        try {
+          const response = await fetch(`https://ipapi.co/${clientIp}/json/`);
+          if (response.ok) {
+            const data = await response.json();
+            geoData = {
+              ip: data.ip,
+              city: data.city,
+              country: data.country_name,
+              countryCode: data.country_code,
+              regionName: data.region,
+              isp: data.org,
+              postal: data.postal,
+              timezone: data.timezone,
+              latitude: data.latitude,
+              longitude: data.longitude,
+            };
+          }
+        } catch (e) {
+          console.error("Server-side geo-lookup failed:", e);
+        }
+
+        await upsertVisitor(sessionId, { 
+          pageType, 
+          ...rest,
+          ...geoData,
+          ip: (geoData as any).ip || clientIp,
+        });
         return { success: true };
       } catch (error) {
         console.error("Visitor tracking error:", error);

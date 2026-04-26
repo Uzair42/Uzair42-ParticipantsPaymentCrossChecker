@@ -76,7 +76,7 @@ export default function SurveillancePanel() {
   const [composeMode, setComposeMode] = useState(false);
   const [composeSubject, setComposeSubject] = useState("");
   const [composeBody, setComposeBody] = useState("");
-  const [composeType, setComposeType] = useState<"info"|"warning"|"success"|"alert">("info");
+  const [composeType, setComposeType] = useState<"info" | "warning" | "success" | "alert">("info");
   const [replyText, setReplyText] = useState("");
   const [replyingTo, setReplyingTo] = useState<string | null>(null);
   const chatEndRef = useRef<HTMLDivElement>(null);
@@ -141,10 +141,10 @@ export default function SurveillancePanel() {
   const unreadTotal = allMessages.filter(m => !m.isRead).length;
   const filteredParticipants = search.trim()
     ? allParticipants.filter(p =>
-        p.name.toLowerCase().includes(search.toLowerCase()) ||
-        p.rollNumber.toLowerCase().includes(search.toLowerCase()) ||
-        p.email?.toLowerCase().includes(search.toLowerCase())
-      )
+      p.name.toLowerCase().includes(search.toLowerCase()) ||
+      p.rollNumber.toLowerCase().includes(search.toLowerCase()) ||
+      p.email?.toLowerCase().includes(search.toLowerCase())
+    )
     : allParticipants;
 
   const selectedParticipant = allParticipants.find(p => p._id === selectedPid);
@@ -216,9 +216,8 @@ export default function SurveillancePanel() {
             { id: "notices" as PanelTab, label: "Notice Board", icon: <Megaphone className="h-3.5 w-3.5" /> },
           ]).map(tab => (
             <button key={tab.id} onClick={() => setPanelTab(tab.id)}
-              className={`relative flex items-center gap-1.5 px-4 py-1.5 rounded-lg text-xs font-bold transition-all uppercase tracking-wider ${
-                panelTab === tab.id ? "bg-emerald-500/20 text-emerald-400 border border-emerald-500/30" : "text-slate-500 hover:text-slate-300 hover:bg-slate-800 border border-transparent"
-              }`}>
+              className={`relative flex items-center gap-1.5 px-4 py-1.5 rounded-lg text-xs font-bold transition-all uppercase tracking-wider ${panelTab === tab.id ? "bg-emerald-500/20 text-emerald-400 border border-emerald-500/30" : "text-slate-500 hover:text-slate-300 hover:bg-slate-800 border border-transparent"
+                }`}>
               {tab.icon}{tab.label}
               {tab.badge && tab.badge > 0 && (
                 <span className="absolute -top-1.5 -right-1 w-4 h-4 bg-red-500 rounded-full text-[9px] font-black text-white flex items-center justify-center">{tab.badge}</span>
@@ -231,7 +230,7 @@ export default function SurveillancePanel() {
       <div className="flex-1 flex overflow-hidden">
         {/* MAIN AREA */}
         <div className="flex-1 overflow-y-auto bg-slate-950">
-          
+
           {panelTab === "surveillance" && (
             <div className="p-4 sm:p-6 space-y-6">
               {trackedParticipants.length === 0 ? (
@@ -259,7 +258,7 @@ export default function SurveillancePanel() {
                             const isGps = loc.source === "gps";
                             return (
                               <Marker key={p._id} position={[loc.lat, loc.lng]} icon={createPulseIcon(isGps ? "#10b981" : "#3b82f6")}
-                                eventHandlers={{ click: () => { setSelectedPid(p._id!); setShowDetail(true); setSelectedVisitorId(null); }}}>
+                                eventHandlers={{ click: () => { setSelectedPid(p._id!); setShowDetail(true); setSelectedVisitorId(null); } }}>
                                 <Popup>
                                   <div className="p-1">
                                     <p className="font-black text-sm">{p.name}</p>
@@ -282,17 +281,17 @@ export default function SurveillancePanel() {
                         <Card key={p._id} onClick={() => { setSelectedPid(p._id!); setShowDetail(true); setSelectedVisitorId(null); }}
                           className={`border bg-slate-900 cursor-pointer transition-all ${isSelected ? "border-emerald-500" : "border-slate-800 hover:border-slate-700"}`}>
                           <CardHeader className="pb-2 border-b border-slate-800">
-                             <div className="flex justify-between items-start">
-                               <p className="text-sm font-bold truncate pr-4 text-slate-100">{p.name}</p>
-                               <Badge className="text-[9px] font-mono bg-slate-800">{safeFormatDistance(t.lastUpdated)}</Badge>
-                             </div>
+                            <div className="flex justify-between items-start">
+                              <p className="text-sm font-bold truncate pr-4 text-slate-100">{p.name}</p>
+                              <Badge className="text-[9px] font-mono bg-slate-800">{safeFormatDistance(t.lastUpdated)}</Badge>
+                            </div>
                           </CardHeader>
                           <CardContent className="pt-3 space-y-2">
-                             <div className="flex items-center gap-2 text-[10px] text-amber-500 font-mono"><Globe className="h-3 w-3" /> {t.ip}</div>
-                             <div className="flex items-center gap-2 text-[10px] text-slate-400 capitalize"><Smartphone className="h-3 w-3" /> {t.os} · {t.browser}</div>
-                             <div className="text-[10px] text-slate-500 bg-black/40 rounded p-2 border border-slate-800">
-                                📍 {t.city || "Unknown City"} · {t.exactLocation?.source?.toUpperCase() || "IP"}
-                             </div>
+                            <div className="flex items-center gap-2 text-[10px] text-amber-500 font-mono"><Globe className="h-3 w-3" /> {t.ip}</div>
+                            <div className="flex items-center gap-2 text-[10px] text-slate-400 capitalize"><Smartphone className="h-3 w-3" /> {t.os} · {t.browser}</div>
+                            <div className="text-[10px] text-slate-500 bg-black/40 rounded p-2 border border-slate-800">
+                              📍 {t.city || "Unknown City"} · {t.exactLocation?.source?.toUpperCase() || "IP"}
+                            </div>
                           </CardContent>
                         </Card>
                       );
@@ -332,104 +331,103 @@ export default function SurveillancePanel() {
 
           {panelTab === "messages" && (
             <div className="flex h-full">
-               {/* Messages List */}
-               <div className={`${selectedPid ? "hidden lg:flex" : "flex"} flex-col w-full lg:w-72 xl:w-80 border-r border-slate-800`}>
-                 <div className="p-3 border-b border-slate-800 space-y-2">
-                   <Button onClick={() => { setComposeMode(true); setSelectedPid(null); }} className="w-full bg-emerald-600 hover:bg-emerald-700 h-8 text-xs font-bold">
-                     <Bell className="h-3.5 w-3.5 mr-2" /> Broadcast
-                   </Button>
-                   <Input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search..." className="bg-slate-800 border-slate-700 h-8 text-xs" />
-                 </div>
-                 <div className="flex-1 overflow-y-auto">
-                    {filteredParticipants.map(p => (
-                      <button key={p._id} onClick={() => { setSelectedPid(p._id!); setComposeMode(false); }}
-                        className={`w-full text-left p-3 border-b border-slate-800/60 hover:bg-slate-800 transition-colors ${selectedPid === p._id ? "bg-slate-800" : ""}`}>
-                        <p className="text-xs font-bold text-slate-100 truncate">{p.name}</p>
-                        <p className="text-[10px] text-slate-500 font-mono">{p.rollNumber}</p>
-                      </button>
-                    ))}
-                 </div>
-               </div>
+              {/* Messages List */}
+              <div className={`${selectedPid ? "hidden lg:flex" : "flex"} flex-col w-full lg:w-72 xl:w-80 border-r border-slate-800`}>
+                <div className="p-3 border-b border-slate-800 space-y-2">
+                  <Button onClick={() => { setComposeMode(true); setSelectedPid(null); }} className="w-full bg-emerald-600 hover:bg-emerald-700 h-8 text-xs font-bold">
+                    <Bell className="h-3.5 w-3.5 mr-2" /> Broadcast
+                  </Button>
+                  <Input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search..." className="bg-slate-800 border-slate-700 h-8 text-xs" />
+                </div>
+                <div className="flex-1 overflow-y-auto">
+                  {filteredParticipants.map(p => (
+                    <button key={p._id} onClick={() => { setSelectedPid(p._id!); setComposeMode(false); }}
+                      className={`w-full text-left p-3 border-b border-slate-800/60 hover:bg-slate-800 transition-colors ${selectedPid === p._id ? "bg-slate-800" : ""}`}>
+                      <p className="text-xs font-bold text-slate-100 truncate">{p.name}</p>
+                      <p className="text-[10px] text-slate-500 font-mono">{p.rollNumber}</p>
+                    </button>
+                  ))}
+                </div>
+              </div>
 
-               {/* Chat Panel */}
-               <div className="flex-1 flex flex-col bg-slate-950">
-                  {composeMode ? (
-                    <div className="p-6 space-y-4">
-                       <h2 className="text-sm font-bold text-emerald-400 uppercase tracking-widest">New Broadcast</h2>
-                       <Input placeholder="Subject..." value={composeSubject} onChange={e => setComposeSubject(e.target.value)} className="bg-slate-900 border-slate-800" />
-                       <Textarea placeholder="Message..." value={composeBody} onChange={e => setComposeBody(e.target.value)} className="bg-slate-900 border-slate-800 min-h-[150px]" />
-                       <Button onClick={handleSend} disabled={sendNoteMutation.isPending} className="bg-emerald-600 w-full font-bold uppercase tracking-widest">
-                         {sendNoteMutation.isPending ? "Sending..." : "Deploy Signals"}
-                       </Button>
-                    </div>
-                  ) : selectedPid ? (
-                    <>
-                      <div className="p-3 border-b border-slate-800 bg-slate-900 flex items-center justify-between">
-                         <div className="flex items-center gap-2">
-                            <div className="w-8 h-8 rounded-full bg-emerald-600 flex items-center justify-center font-bold text-xs">{selectedParticipant?.name?.charAt(0)}</div>
-                            <div><p className="text-xs font-black">{selectedParticipant?.name}</p><p className="text-[9px] text-slate-500">{selectedParticipant?.rollNumber}</p></div>
-                         </div>
-                         <Button variant="ghost" size="sm" onClick={() => setShowDetail(!showDetail)} className="h-7 text-xs border border-slate-800">
-                           <Info className="h-3.5 w-3.5 mr-1" /> Intelligence
-                         </Button>
+              {/* Chat Panel */}
+              <div className="flex-1 flex flex-col bg-slate-950">
+                {composeMode ? (
+                  <div className="p-6 space-y-4">
+                    <h2 className="text-sm font-bold text-emerald-400 uppercase tracking-widest">New Broadcast</h2>
+                    <Input placeholder="Subject..." value={composeSubject} onChange={e => setComposeSubject(e.target.value)} className="bg-slate-900 border-slate-800" />
+                    <Textarea placeholder="Message..." value={composeBody} onChange={e => setComposeBody(e.target.value)} className="bg-slate-900 border-slate-800 min-h-[150px]" />
+                    <Button onClick={handleSend} disabled={sendNoteMutation.isPending} className="bg-emerald-600 w-full font-bold uppercase tracking-widest">
+                      {sendNoteMutation.isPending ? "Sending..." : "Deploy Signals"}
+                    </Button>
+                  </div>
+                ) : selectedPid ? (
+                  <>
+                    <div className="p-3 border-b border-slate-800 bg-slate-900 flex items-center justify-between">
+                      <div className="flex items-center gap-2">
+                        <div className="w-8 h-8 rounded-full bg-emerald-600 flex items-center justify-center font-bold text-xs">{selectedParticipant?.name?.charAt(0)}</div>
+                        <div><p className="text-xs font-black">{selectedParticipant?.name}</p><p className="text-[9px] text-slate-500">{selectedParticipant?.rollNumber}</p></div>
                       </div>
-                      <div className="flex-1 overflow-y-auto p-4 space-y-6">
-                         {selectedMessages.map(msg => (
-                            <div key={msg._id} className="space-y-4">
-                               {/* The Original Message */}
-                               <div className="flex justify-end">
-                                  <div className="max-w-[85%] bg-emerald-600/10 border border-emerald-500/20 rounded-2xl rounded-tr-none p-3 shadow-xl">
-                                     <div className="flex items-center justify-between gap-4 mb-1">
-                                        <p className="text-[10px] font-black uppercase text-emerald-400">{msg.subject}</p>
-                                        <p className="text-[8px] text-slate-500 font-mono">{fmtTime(msg.createdAt)}</p>
-                                     </div>
-                                     <p className="text-xs text-slate-200 leading-relaxed">{msg.message}</p>
-                                     <div className="mt-2 text-[9px] font-black uppercase text-slate-600 flex items-center gap-1">
-                                       <CheckCircle2 className={`h-2.5 w-2.5 ${msg.isRead ? "text-emerald-500" : ""}`} />
-                                       {msg.isRead ? `Seen ${msg.readAt ? safeFormatDistance(msg.readAt) : ""}` : "Unread by participant"}
-                                     </div>
-                                  </div>
-                               </div>
-
-                               {/* The Replies */}
-                               {msg.replies?.map((reply, ridx) => (
-                                 <div key={ridx} className={`flex ${reply.from === 'admin' ? 'justify-end' : 'justify-start'}`}>
-                                    <div className={`max-w-[85%] p-3 rounded-2xl shadow-lg border ${
-                                      reply.from === 'admin' 
-                                        ? 'bg-slate-900 border-slate-800 rounded-tr-none' 
-                                        : 'bg-blue-600/10 border-blue-500/20 rounded-tl-none'
-                                    }`}>
-                                       <div className="flex items-center justify-between gap-4 mb-1">
-                                          <p className={`text-[10px] font-black uppercase ${reply.from === 'admin' ? 'text-slate-500' : 'text-blue-400'}`}>
-                                            {reply.from === 'admin' ? 'You' : 'Participant'}
-                                          </p>
-                                          <p className="text-[8px] text-slate-600 font-mono">{fmtTime(reply.sentAt)}</p>
-                                       </div>
-                                       <p className="text-xs text-slate-300 leading-relaxed">{reply.text}</p>
-                                    </div>
-                                 </div>
-                               ))}
+                      <Button variant="ghost" size="sm" onClick={() => setShowDetail(!showDetail)} className="h-7 text-xs border border-slate-800">
+                        <Info className="h-3.5 w-3.5 mr-1" /> Intelligence
+                      </Button>
+                    </div>
+                    <div className="flex-1 overflow-y-auto p-4 space-y-6">
+                      {selectedMessages.map(msg => (
+                        <div key={msg._id} className="space-y-4">
+                          {/* The Original Message */}
+                          <div className="flex justify-end">
+                            <div className="max-w-[85%] bg-emerald-600/10 border border-emerald-500/20 rounded-2xl rounded-tr-none p-3 shadow-xl">
+                              <div className="flex items-center justify-between gap-4 mb-1">
+                                <p className="text-[10px] font-black uppercase text-emerald-400">{msg.subject}</p>
+                                <p className="text-[8px] text-slate-500 font-mono">{fmtTime(msg.createdAt)}</p>
+                              </div>
+                              <p className="text-xs text-slate-200 leading-relaxed">{msg.message}</p>
+                              <div className="mt-2 text-[9px] font-black uppercase text-slate-600 flex items-center gap-1">
+                                <CheckCircle2 className={`h-2.5 w-2.5 ${msg.isRead ? "text-emerald-500" : ""}`} />
+                                {msg.isRead ? `Seen ${msg.readAt ? safeFormatDistance(msg.readAt) : ""}` : "Unread by participant"}
+                              </div>
                             </div>
-                         ))}
-                         <div ref={chatEndRef} />
-                      </div>
-                      <div className="p-3 border-t border-slate-800 bg-slate-900 flex gap-2">
-                         <Textarea value={replyText} onChange={e => setReplyText(e.target.value)} placeholder="Quick reply..." className="bg-black/40 border-slate-800 text-xs min-h-[40px] h-10 py-2" />
-                         <Button 
-                            disabled={!selectedMessages.length}
-                            onClick={() => handleReply(selectedMessages[selectedMessages.length-1]?._id || "")} 
-                            className="bg-emerald-600 h-10 px-4"
-                          >
-                           <Send className="h-4 w-4" />
-                         </Button>
-                      </div>
-                    </>
-                  ) : (
-                    <div className="flex-1 flex items-center justify-center text-slate-700">
-                       <p className="text-sm font-bold flex items-center gap-2 animate-pulse"><MessageSquare className="h-4 w-4" /> Synchronizing with signal matrix...</p>
+                          </div>
+
+                          {/* The Replies */}
+                          {msg.replies?.map((reply, ridx) => (
+                            <div key={ridx} className={`flex ${reply.from === 'admin' ? 'justify-end' : 'justify-start'}`}>
+                              <div className={`max-w-[85%] p-3 rounded-2xl shadow-lg border ${reply.from === 'admin'
+                                ? 'bg-slate-900 border-slate-800 rounded-tr-none'
+                                : 'bg-blue-600/10 border-blue-500/20 rounded-tl-none'
+                                }`}>
+                                <div className="flex items-center justify-between gap-4 mb-1">
+                                  <p className={`text-[10px] font-black uppercase ${reply.from === 'admin' ? 'text-slate-500' : 'text-blue-400'}`}>
+                                    {reply.from === 'admin' ? 'You' : 'Participant'}
+                                  </p>
+                                  <p className="text-[8px] text-slate-600 font-mono">{fmtTime(reply.sentAt)}</p>
+                                </div>
+                                <p className="text-xs text-slate-300 leading-relaxed">{reply.text}</p>
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      ))}
+                      <div ref={chatEndRef} />
                     </div>
-                  )}
-               </div>
+                    <div className="p-3 border-t border-slate-800 bg-slate-900 flex gap-2">
+                      <Textarea value={replyText} onChange={e => setReplyText(e.target.value)} placeholder="Quick reply..." className="bg-black/40 border-slate-800 text-xs min-h-[40px] h-10 py-2" />
+                      <Button
+                        disabled={!selectedMessages.length}
+                        onClick={() => handleReply(selectedMessages[selectedMessages.length - 1]?._id || "")}
+                        className="bg-emerald-600 h-10 px-4"
+                      >
+                        <Send className="h-4 w-4" />
+                      </Button>
+                    </div>
+                  </>
+                ) : (
+                  <div className="flex-1 flex items-center justify-center text-slate-700">
+                    <p className="text-sm font-bold flex items-center gap-2 animate-pulse"><MessageSquare className="h-4 w-4" /> Synchronizing with signal matrix...</p>
+                  </div>
+                )}
+              </div>
             </div>
           )}
 
@@ -437,13 +435,13 @@ export default function SurveillancePanel() {
             <div className="p-4 sm:p-6 space-y-6 max-w-4xl mx-auto h-full overflow-y-auto">
               <div className="flex items-center justify-between">
                 <div>
-                    <h2 className="text-xl font-black text-slate-100 uppercase tracking-widest flex items-center gap-2">
-                        <Megaphone className="h-5 w-5 text-emerald-400" /> Event Notice Board
-                    </h2>
-                    <p className="text-[10px] text-slate-500 font-mono uppercase mt-1">Updates for all visitors & participants</p>
+                  <h2 className="text-xl font-black text-slate-100 uppercase tracking-widest flex items-center gap-2">
+                    <Megaphone className="h-5 w-5 text-emerald-400" /> Event Notice Board
+                  </h2>
+                  <p className="text-[10px] text-slate-500 font-mono uppercase mt-1">Updates for all visitors & participants</p>
                 </div>
                 <Button onClick={() => setIsAdding(true)} disabled={isAdding} className="bg-emerald-600 hover:bg-emerald-700 h-8 text-xs font-bold gap-2">
-                   <Plus className="h-3.5 w-3.5" /> Add Notice
+                  <Plus className="h-3.5 w-3.5" /> Add Notice
                 </Button>
               </div>
 
@@ -454,18 +452,18 @@ export default function SurveillancePanel() {
                   </CardHeader>
                   <CardContent className="space-y-4 pt-2">
                     <div className="grid gap-3 sm:grid-cols-2">
-                      <Input placeholder="Notice Title..." value={newNotice.title} onChange={e => setNewNotice({...newNotice, title: e.target.value})} className="bg-slate-900 border-slate-800 text-xs" />
+                      <Input placeholder="Notice Title..." value={newNotice.title} onChange={e => setNewNotice({ ...newNotice, title: e.target.value })} className="bg-slate-900  text-white border-slate-800 text-xs" />
                       <div className="flex gap-2">
-                        <select value={newNotice.type} onChange={e => setNewNotice({...newNotice, type: e.target.value as any})} className="flex-1 bg-slate-900 border border-slate-800 rounded-md px-3 py-1 text-xs text-slate-300">
+                        <select value={newNotice.type} onChange={e => setNewNotice({ ...newNotice, type: e.target.value as any })} className="flex-1 bg-slate-900 border border-slate-800 rounded-md px-3 py-1 text-xs text-slate-300">
                           <option value="info">Info</option>
                           <option value="event">Event</option>
                           <option value="warning">Warning</option>
                           <option value="alert">Alert</option>
                         </select>
-                        <Input type="number" placeholder="Pri" value={newNotice.priority} onChange={e => setNewNotice({...newNotice, priority: parseInt(e.target.value) || 0})} className="w-16 bg-slate-900 border-slate-800 text-xs" />
+                        <Input type="number" placeholder="Pri" value={newNotice.priority} onChange={e => setNewNotice({ ...newNotice, priority: parseInt(e.target.value) || 0 })} className="w-16 bg-slate-900 text-white border-slate-800 text-xs" />
                       </div>
                     </div>
-                    <Textarea placeholder="Content..." value={newNotice.content} onChange={e => setNewNotice({...newNotice, content: e.target.value})} className="bg-slate-900 border-slate-800 text-xs min-h-[80px]" />
+                    <Textarea placeholder="Content..." value={newNotice.content} onChange={e => setNewNotice({ ...newNotice, content: e.target.value })} className="bg-slate-900 border-slate-800 text-white text-xs min-h-[80px]" />
                     <div className="flex justify-end gap-2">
                       <Button variant="ghost" size="sm" onClick={() => setIsAdding(false)} className="h-8 text-xs">Cancel</Button>
                       <Button size="sm" onClick={async () => {
@@ -488,53 +486,52 @@ export default function SurveillancePanel() {
                     <CardContent className="p-4">
                       {editingNotice?._id === (notice._id as any)?.toString() ? (
                         <div className="space-y-3">
-                           <Input value={editingNotice.title} onChange={e => setEditingNotice({...editingNotice, title: e.target.value})} className="bg-slate-800 border-slate-700 h-8 text-xs font-bold" />
-                           <Textarea value={editingNotice.content} onChange={e => setEditingNotice({...editingNotice, content: e.target.value})} className="bg-slate-800 border-slate-700 text-xs py-2" />
-                           <div className="flex items-center justify-between">
-                              <div className="flex gap-2">
-                                <select value={editingNotice.type} onChange={e => setEditingNotice({...editingNotice, type: e.target.value as any})} className="bg-slate-800 border border-slate-700 rounded px-2 h-7 text-[10px]">
-                                  <option value="info">Info</option>
-                                  <option value="event">Event</option>
-                                  <option value="warning">Warning</option>
-                                  <option value="alert">Alert</option>
-                                </select>
-                                <label className="flex items-center gap-2 cursor-pointer bg-slate-800 border border-slate-700 px-2 h-7 rounded text-[10px]">
-                                   <input type="checkbox" checked={editingNotice.isActive} onChange={e => setEditingNotice({...editingNotice, isActive: e.target.checked})} />
-                                   Active
-                                </label>
-                              </div>
-                              <div className="flex gap-2">
-                                <Button variant="ghost" size="sm" onClick={() => setEditingNotice(null)} className="h-7 text-[10px]">Cancel</Button>
-                                <Button size="sm" onClick={async () => {
-                                  try {
-                                    await updateNoticeMutation.mutateAsync({ id: (notice._id as any).toString(), updates: { ...editingNotice, _id: undefined } });
-                                    toast.success("Notice updated");
-                                    setEditingNotice(null);
-                                    noticesQuery.refetch();
-                                  } catch { toast.error("Update failed"); }
-                                }} className="bg-emerald-600 h-7 text-[10px]">Save Changes</Button>
-                              </div>
-                           </div>
+                          <Input value={editingNotice.title} onChange={e => setEditingNotice({ ...editingNotice, title: e.target.value })} className="bg-slate-800 border-slate-700 h-8 text-xs font-bold" />
+                          <Textarea value={editingNotice.content} onChange={e => setEditingNotice({ ...editingNotice, content: e.target.value })} className="bg-slate-800 border-slate-700 text-xs py-2" />
+                          <div className="flex items-center justify-between">
+                            <div className="flex gap-2">
+                              <select value={editingNotice.type} onChange={e => setEditingNotice({ ...editingNotice, type: e.target.value as any })} className="bg-slate-800 border border-slate-700 rounded px-2 h-7 text-[10px]">
+                                <option value="info">Info</option>
+                                <option value="event">Event</option>
+                                <option value="warning">Warning</option>
+                                <option value="alert">Alert</option>
+                              </select>
+                              <label className="flex items-center gap-2 cursor-pointer bg-slate-800 border border-slate-700 px-2 h-7 rounded text-[10px]">
+                                <input type="checkbox" checked={editingNotice.isActive} onChange={e => setEditingNotice({ ...editingNotice, isActive: e.target.checked })} />
+                                Active
+                              </label>
+                            </div>
+                            <div className="flex gap-2">
+                              <Button variant="ghost" size="sm" onClick={() => setEditingNotice(null)} className="h-7 text-[10px]">Cancel</Button>
+                              <Button size="sm" onClick={async () => {
+                                try {
+                                  await updateNoticeMutation.mutateAsync({ id: (notice._id as any).toString(), updates: { ...editingNotice, _id: undefined } });
+                                  toast.success("Notice updated");
+                                  setEditingNotice(null);
+                                  noticesQuery.refetch();
+                                } catch { toast.error("Update failed"); }
+                              }} className="bg-emerald-600 h-7 text-[10px]">Save Changes</Button>
+                            </div>
+                          </div>
                         </div>
                       ) : (
                         <div className="flex items-start justify-between gap-4">
                           <div className="flex-1 space-y-1">
                             <div className="flex items-center gap-2">
-                               <Badge className={`text-[8px] uppercase tracking-widest ${
-                                 notice.type === 'alert' ? 'bg-red-500/20 text-red-400' :
-                                 notice.type === 'warning' ? 'bg-amber-500/20 text-amber-400' :
-                                 notice.type === 'event' ? 'bg-cyan-500/20 text-cyan-400' :
-                                 'bg-slate-800 text-slate-400'
-                               }`}>{notice.type}</Badge>
-                               <h3 className="text-xs font-black text-slate-100 uppercase tracking-wider">{notice.title}</h3>
-                               {!notice.isActive && <Badge variant="outline" className="text-[8px] uppercase border-slate-700 text-slate-500">Inactive</Badge>}
+                              <Badge className={`text-[8px] uppercase tracking-widest ${notice.type === 'alert' ? 'bg-red-500/20 text-red-400' :
+                                notice.type === 'warning' ? 'bg-amber-500/20 text-amber-400' :
+                                  notice.type === 'event' ? 'bg-cyan-500/20 text-cyan-400' :
+                                    'bg-slate-800 text-slate-400'
+                                }`}>{notice.type}</Badge>
+                              <h3 className="text-xs font-black text-slate-100 uppercase tracking-wider">{notice.title}</h3>
+                              {!notice.isActive && <Badge variant="outline" className="text-[8px] uppercase border-slate-700 text-slate-500">Inactive</Badge>}
                             </div>
                             <p className="text-xs text-slate-400 leading-relaxed font-mono">{notice.content}</p>
                             <p className="text-[8px] text-slate-600 uppercase font-bold tracking-tighter">Updated {safeFormatDistance((notice as any).updatedAt || notice.createdAt)}</p>
                           </div>
                           <div className="flex flex-col gap-2">
-                            <Button variant="ghost" size="icon" onClick={() => setEditingNotice({...notice})} className="h-8 w-8 text-slate-400 hover:text-emerald-400 hover:bg-emerald-500/10">
-                               <RefreshCw className="h-3.5 w-3.5" />
+                            <Button variant="ghost" size="icon" onClick={() => setEditingNotice({ ...notice })} className="h-8 w-8 text-slate-400 hover:text-emerald-400 hover:bg-emerald-500/10">
+                              <RefreshCw className="h-3.5 w-3.5" />
                             </Button>
                             <Button variant="ghost" size="icon" onClick={async () => {
                               if (confirm("Atomise this notice?")) {
@@ -545,7 +542,7 @@ export default function SurveillancePanel() {
                                 } catch { toast.error("Delete failed"); }
                               }
                             }} className="h-8 w-8 text-slate-400 hover:text-red-400 hover:bg-red-500/10">
-                               <Trash2 className="h-3.5 w-3.5" />
+                              <Trash2 className="h-3.5 w-3.5" />
                             </Button>
                           </div>
                         </div>
@@ -565,83 +562,83 @@ export default function SurveillancePanel() {
               <p className="text-[10px] font-black text-emerald-400 uppercase tracking-[0.2em]">Intelligence Data</p>
               <button onClick={() => setShowDetail(false)} className="text-slate-600 hover:text-slate-300"><X className="h-4 w-4" /></button>
             </div>
-            
+
             <div className="p-4 space-y-6 text-xs">
-               {(() => {
-                  const visitor = selectedVisitorId ? visitorsQuery.data?.find(v => v._id === selectedVisitorId) : null;
-                  const p = selectedPid ? allParticipants.find(x => x._id === selectedPid) : null;
-                  const tracking = p?.deviceTracking || visitor;
+              {(() => {
+                const visitor = selectedVisitorId ? visitorsQuery.data?.find(v => v._id === selectedVisitorId) : null;
+                const p = selectedPid ? allParticipants.find(x => x._id === selectedPid) : null;
+                const tracking = p?.deviceTracking || visitor;
 
-                  if (!tracking) return <div className="p-10 text-center text-slate-600 italic">Partial intelligence only. Waiting for full telemetry handshake...</div>;
+                if (!tracking) return <div className="p-10 text-center text-slate-600 italic">Partial intelligence only. Waiting for full telemetry handshake...</div>;
 
-                  return (
-                    <>
-                      <div className="flex items-center gap-3 mb-6">
-                        <div className={`w-12 h-12 rounded-2xl flex items-center justify-center text-white font-black text-lg ${p ? "bg-emerald-600" : "bg-blue-600"}`}>
-                           {(p?.name || "V").charAt(0)}
-                        </div>
-                        <div className="min-w-0">
-                           <h3 className="font-bold text-slate-100 truncate">{p?.name || `Visitor ${visitor?.sessionId.substring(0, 8)}`}</h3>
-                           <p className="text-[10px] text-slate-500 font-mono truncate">{p?.rollNumber || "Anonymous Session"}</p>
+                return (
+                  <>
+                    <div className="flex items-center gap-3 mb-6">
+                      <div className={`w-12 h-12 rounded-2xl flex items-center justify-center text-white font-black text-lg ${p ? "bg-emerald-600" : "bg-blue-600"}`}>
+                        {(p?.name || "V").charAt(0)}
+                      </div>
+                      <div className="min-w-0">
+                        <h3 className="font-bold text-slate-100 truncate">{p?.name || `Visitor ${visitor?.sessionId.substring(0, 8)}`}</h3>
+                        <p className="text-[10px] text-slate-500 font-mono truncate">{p?.rollNumber || "Anonymous Session"}</p>
+                      </div>
+                    </div>
+
+                    <div className="space-y-4">
+                      <div className="space-y-2">
+                        <p className="text-[9px] font-black text-slate-500 uppercase tracking-widest border-l-2 border-emerald-500 pl-2">System Specs</p>
+                        <div className="grid grid-cols-2 gap-2">
+                          <div className="bg-black/30 p-2 rounded-lg border border-slate-800">
+                            <p className="text-slate-500 text-[8px] uppercase">OS</p>
+                            <p className="text-slate-200 font-bold truncate">{tracking.os}</p>
+                          </div>
+                          <div className="bg-black/30 p-2 rounded-lg border border-slate-800">
+                            <p className="text-slate-500 text-[8px] uppercase">Browser</p>
+                            <p className="text-slate-200 font-bold truncate">{tracking.browser}</p>
+                          </div>
+                          <div className="bg-black/30 p-2 rounded-lg border border-slate-800">
+                            <p className="text-slate-500 text-[8px] uppercase">Nodes</p>
+                            <p className="text-slate-200 font-bold">{tracking.hardwareCores || "Unknown"} vCPU</p>
+                          </div>
+                          <div className="bg-black/30 p-2 rounded-lg border border-slate-800">
+                            <p className="text-slate-500 text-[8px] uppercase">Display</p>
+                            <p className="text-slate-200 font-bold">{tracking.screenWidth}x{tracking.screenHeight}</p>
+                          </div>
                         </div>
                       </div>
 
-                      <div className="space-y-4">
-                         <div className="space-y-2">
-                            <p className="text-[9px] font-black text-slate-500 uppercase tracking-widest border-l-2 border-emerald-500 pl-2">System Specs</p>
-                            <div className="grid grid-cols-2 gap-2">
-                               <div className="bg-black/30 p-2 rounded-lg border border-slate-800">
-                                  <p className="text-slate-500 text-[8px] uppercase">OS</p>
-                                  <p className="text-slate-200 font-bold truncate">{tracking.os}</p>
-                               </div>
-                               <div className="bg-black/30 p-2 rounded-lg border border-slate-800">
-                                  <p className="text-slate-500 text-[8px] uppercase">Browser</p>
-                                  <p className="text-slate-200 font-bold truncate">{tracking.browser}</p>
-                               </div>
-                               <div className="bg-black/30 p-2 rounded-lg border border-slate-800">
-                                  <p className="text-slate-500 text-[8px] uppercase">Nodes</p>
-                                  <p className="text-slate-200 font-bold">{tracking.hardwareCores || "Unknown"} vCPU</p>
-                               </div>
-                               <div className="bg-black/30 p-2 rounded-lg border border-slate-800">
-                                  <p className="text-slate-500 text-[8px] uppercase">Display</p>
-                                  <p className="text-slate-200 font-bold">{tracking.screenWidth}x{tracking.screenHeight}</p>
-                               </div>
+                      <div className="space-y-2">
+                        <p className="text-[9px] font-black text-slate-500 uppercase tracking-widest border-l-2 border-amber-500 pl-2">Geo Resolution</p>
+                        <div className="bg-black/30 p-3 rounded-lg border border-slate-800 space-y-2">
+                          <div className="flex justify-between"><span className="text-slate-500">IP Axis:</span><span className="text-amber-400 font-mono">{tracking.ip}</span></div>
+                          <div className="flex justify-between"><span className="text-slate-500">City:</span><span className="text-slate-300 font-bold">{tracking.city || "—"}</span></div>
+                          <div className="flex justify-between"><span className="text-slate-500">Network:</span><span className="text-slate-400 text-[10px] truncate max-w-[120px]">{tracking.network || "—"}</span></div>
+                          {(tracking as any).exactLocation && (
+                            <div className="pt-2 border-t border-slate-800 mt-2">
+                              <p className="text-[8px] text-slate-500 uppercase mb-1">Precise Lat/Long ({(tracking as any).exactLocation.source})</p>
+                              <p className="text-emerald-400 font-mono">{(tracking as any).exactLocation.lat.toFixed(6)}, {(tracking as any).exactLocation.lng.toFixed(6)}</p>
                             </div>
-                         </div>
-
-                         <div className="space-y-2">
-                            <p className="text-[9px] font-black text-slate-500 uppercase tracking-widest border-l-2 border-amber-500 pl-2">Geo Resolution</p>
-                            <div className="bg-black/30 p-3 rounded-lg border border-slate-800 space-y-2">
-                               <div className="flex justify-between"><span className="text-slate-500">IP Axis:</span><span className="text-amber-400 font-mono">{tracking.ip}</span></div>
-                               <div className="flex justify-between"><span className="text-slate-500">City:</span><span className="text-slate-300 font-bold">{tracking.city || "—"}</span></div>
-                               <div className="flex justify-between"><span className="text-slate-500">Network:</span><span className="text-slate-400 text-[10px] truncate max-w-[120px]">{tracking.network || "—"}</span></div>
-                               {(tracking as any).exactLocation && (
-                                 <div className="pt-2 border-t border-slate-800 mt-2">
-                                    <p className="text-[8px] text-slate-500 uppercase mb-1">Precise Lat/Long ({(tracking as any).exactLocation.source})</p>
-                                    <p className="text-emerald-400 font-mono">{(tracking as any).exactLocation.lat.toFixed(6)}, {(tracking as any).exactLocation.lng.toFixed(6)}</p>
-                                 </div>
-                               )}
-                            </div>
-                         </div>
-
-                         <div className="pt-4 border-t border-slate-800">
-                            <button onClick={() => setExpandedRaw(expandedRaw === tracking.ip ? null : tracking.ip || null)}
-                               className="w-full flex items-center justify-between text-[9px] font-black text-slate-600 hover:text-emerald-400 transition-colors">
-                               <span>RAW TELEMETRY HANDSHAKE</span>
-                               <ChevronRight className={`h-3 w-3 transition-transform ${expandedRaw ? "rotate-90" : ""}`} />
-                            </button>
-                            {expandedRaw === tracking.ip && (
-                              <div className="mt-3 bg-black/80 rounded-lg p-3 border border-emerald-900/20">
-                                <pre className="font-mono text-[9px] text-emerald-500/80 whitespace-pre-wrap overflow-x-auto max-h-96">
-                                  {JSON.stringify(tracking, null, 2)}
-                                </pre>
-                              </div>
-                            )}
-                         </div>
+                          )}
+                        </div>
                       </div>
-                    </>
-                  );
-               })()}
+
+                      <div className="pt-4 border-t border-slate-800">
+                        <button onClick={() => setExpandedRaw(expandedRaw === tracking.ip ? null : tracking.ip || null)}
+                          className="w-full flex items-center justify-between text-[9px] font-black text-slate-600 hover:text-emerald-400 transition-colors">
+                          <span>RAW TELEMETRY HANDSHAKE</span>
+                          <ChevronRight className={`h-3 w-3 transition-transform ${expandedRaw ? "rotate-90" : ""}`} />
+                        </button>
+                        {expandedRaw === tracking.ip && (
+                          <div className="mt-3 bg-black/80 rounded-lg p-3 border border-emerald-900/20">
+                            <pre className="font-mono text-[9px] text-emerald-500/80 whitespace-pre-wrap overflow-x-auto max-h-96">
+                              {JSON.stringify(tracking, null, 2)}
+                            </pre>
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  </>
+                );
+              })()}
             </div>
           </div>
         )}

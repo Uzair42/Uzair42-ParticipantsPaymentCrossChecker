@@ -4,13 +4,8 @@
 export async function gatherDeviceData() {
   const conn = (navigator as any).connection || (navigator as any).mozConnection || (navigator as any).webkitConnection;
   
+  // IP data will be resolved on the backend to avoid CORS issues
   let ipData = null;
-  try {
-    const res = await fetch("https://ipapi.co/json/");
-    ipData = await res.json();
-  } catch (e) {
-    console.error("Failed to fetch IP data", e);
-  }
 
   const os = navigator.userAgent.includes("Windows") ? "Windows"
     : navigator.userAgent.includes("Mac") ? "MacOS"
@@ -39,19 +34,6 @@ export async function gatherDeviceData() {
     connectionType: conn?.type || "unknown",
     connectionEffectiveType: conn?.effectiveType || "unknown",
     connectionDownlink: conn?.downlink,
-    // From IP API
-    ip: ipData?.ip,
-    city: ipData?.city,
-    country: ipData?.country_name,
-    countryCode: ipData?.country_code,
-    regionName: ipData?.region,
-    isp: ipData?.org,
-    org: ipData?.org,
-    postal: ipData?.postal,
-    timezone: ipData?.timezone,
-    latitude: ipData?.latitude,
-    longitude: ipData?.longitude,
-    rawIpData: ipData ? JSON.stringify(ipData) : undefined,
   };
 }
 

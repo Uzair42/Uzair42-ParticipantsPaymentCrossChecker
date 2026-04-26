@@ -177,7 +177,7 @@ export default function Home() {
           startAddress: fmtAddress(startGeo),
         });
       })
-      .catch(() => {})
+      .catch(() => { })
       .finally(() => setRouteLoading(false));
   }, [settings?.mapLocation?.lat, settings?.mapLocation?.lng, settings?.mapLocation?.startLat, settings?.mapLocation?.startLng]);
 
@@ -288,28 +288,25 @@ export default function Home() {
                   </div>
                   <Badge variant="outline" className="text-[9px] border-emerald-200 text-emerald-800 bg-emerald-50/50">Live Matrix</Badge>
                 </div>
-                
+
                 <div className="grid gap-3">
                   {noticesQuery.data.map((notice) => (
-                    <Card key={notice._id?.toString()} className={`overflow-hidden border-0 shadow-lg shadow-slate-200/50 transition-all hover:scale-[1.01] ${
-                      notice.type === 'alert' ? 'bg-red-50' : 
-                      notice.type === 'warning' ? 'bg-amber-50' : 
-                      notice.type === 'event' ? 'bg-indigo-50' : 'bg-white/80 backdrop-blur'
-                    }`}>
-                      <div className={`h-1 w-full ${
-                        notice.type === 'alert' ? 'bg-red-500' : 
-                        notice.type === 'warning' ? 'bg-amber-500' : 
-                        notice.type === 'event' ? 'bg-indigo-500' : 'bg-emerald-500'
-                      }`} />
+                    <Card key={notice._id?.toString()} className={`overflow-hidden border-0 shadow-lg shadow-slate-200/50 transition-all hover:scale-[1.01] ${notice.type === 'alert' ? 'bg-red-50' :
+                      notice.type === 'warning' ? 'bg-amber-50' :
+                        notice.type === 'event' ? 'bg-indigo-50' : 'bg-white/80 backdrop-blur'
+                      }`}>
+                      <div className={`h-1 w-full ${notice.type === 'alert' ? 'bg-red-500' :
+                        notice.type === 'warning' ? 'bg-amber-500' :
+                          notice.type === 'event' ? 'bg-indigo-500' : 'bg-emerald-500'
+                        }`} />
                       <CardContent className="p-3 flex gap-3">
-                        <div className={`shrink-0 h-8 w-8 rounded-xl flex items-center justify-center ${
-                          notice.type === 'alert' ? 'bg-red-100 text-red-600' : 
-                          notice.type === 'warning' ? 'bg-amber-100 text-amber-600' : 
-                          notice.type === 'event' ? 'bg-indigo-100 text-indigo-600' : 'bg-emerald-100 text-emerald-600'
-                        }`}>
-                          {notice.type === 'alert' ? <AlertTriangle className="h-4 w-4" /> : 
-                           notice.type === 'warning' ? <BellRing className="h-4 w-4" /> : 
-                           <Info className="h-4 w-4" />}
+                        <div className={`shrink-0 h-8 w-8 rounded-xl flex items-center justify-center ${notice.type === 'alert' ? 'bg-red-100 text-red-600' :
+                          notice.type === 'warning' ? 'bg-amber-100 text-amber-600' :
+                            notice.type === 'event' ? 'bg-indigo-100 text-indigo-600' : 'bg-emerald-100 text-emerald-600'
+                          }`}>
+                          {notice.type === 'alert' ? <AlertTriangle className="h-4 w-4" /> :
+                            notice.type === 'warning' ? <BellRing className="h-4 w-4" /> :
+                              <Info className="h-4 w-4" />}
                         </div>
                         <div className="min-w-0">
                           <h4 className="text-[11px] font-black uppercase tracking-wider text-slate-900 truncate">{notice.title}</h4>
@@ -323,213 +320,213 @@ export default function Home() {
             )}
 
             <div className="animate-out space-y-6 [animation-delay:140ms]">
-            <Card className="hero-glow glow-border overflow-hidden rounded-[2rem] border-0 bg-[linear-gradient(140deg,#0d1d16_0%,#174735_52%,#b9811a_100%)] text-white">
-              <CardHeader className="pb-2">
-                <div className="flex flex-wrap items-center justify-between gap-3">
-                  <CardTitle className="flex items-center gap-2 text-lg font-black uppercase tracking-[0.12em] sm:text-xl">
-                    <Sparkles className="h-5 w-5 text-amber-200" />
-                    Live event
-                  </CardTitle>
-                  <div className="rounded-full border border-white/15 bg-white/10 px-3 py-1 text-[11px] font-bold uppercase tracking-[0.18em] text-emerald-50">
-                    Ready for mobile
-                  </div>
-                </div>
-              </CardHeader>
-
-              <CardContent className="space-y-5">
-                <div>
-                  <p className="text-[11px] font-bold uppercase tracking-[0.24em] text-amber-100/80 sm:text-xs">Title</p>
-                  <h2 className=" animate-pulse font-display mt-2 text-3xl font-black uppercase leading-tight tracking-[0.05em] sm:text-4xl">
-                    {settings?.eventTitle || "Awaiting admin setup"}
-                  </h2>
-                  {settings?.eventSubtitle ? <p className="mt-3 max-w-xl text-sm text-emerald-50/85">{settings.eventSubtitle}</p> : null}
-                </div>
-
-                <div className="grid gap-4 sm:grid-cols-2">
-                  <div className="rounded-3xl border border-white/15 bg-white/10 p-4 backdrop-blur-sm">
-                    <div className="flex items-center gap-2 text-amber-100">
-                      <CalendarDays className="h-4 w-4" />
-                      <span className="text-[11px] font-bold uppercase tracking-[0.18em] sm:text-xs">Schedule</span>
-                    </div>
-                    <p className="mt-3 text-sm font-semibold sm:text-base">{formatDateTime(settings?.eventDate)}</p>
-                    <p className="mt-1 text-xs text-white/70">{formatDateTime(settings?.eventTime)}</p>
-                  </div>
-
-                  <div className="rounded-3xl border border-white/15 bg-white/10 p-4 backdrop-blur-sm">
-                    <div className="flex items-center gap-2 text-amber-100">
-                      <MapPin className="h-4 w-4" />
-                      <span className="text-[11px] font-bold uppercase tracking-[0.18em] sm:text-xs">Venue</span>
-                    </div>
-                    <p className="mt-3 text-sm font-semibold sm:text-base">{settings?.venue || "To be announced"}</p>
-                  </div>
-                </div>
-
-                <div className="rounded-3xl bg-black/15 p-4 text-sm leading-6 text-emerald-50/90 backdrop-blur-sm">
-                  {settings?.instructions || "Register now, submit your proof, and return after approval to download your final QR invitation card."}
-                </div>
-              </CardContent>
-            </Card>
-
-            {/* ──── Animated Glowing Event Map ──── */}
-            <div className="relative mb-6 w-full">
-              {/* Outer glow halo */}
-              <div className="absolute -inset-1 rounded-[2.25rem] bg-gradient-to-r from-emerald-500/30 via-teal-400/20 to-emerald-600/30 blur-xl opacity-70 animate-pulse pointer-events-none z-0" />
-              <div className="absolute -inset-2 rounded-[2.5rem] bg-gradient-to-br from-emerald-400/10 to-teal-500/10 blur-2xl opacity-50 pointer-events-none z-0" />
-
-              <Card className="relative z-10 overflow-hidden rounded-[2rem] border-0 shadow-2xl shadow-emerald-900/30 bg-slate-900">
-                <CardHeader className="pb-4 bg-gradient-to-r from-slate-900 via-slate-800 to-slate-900 border-b border-emerald-900/40">
-                  <div className="flex items-center justify-between">
-                    <CardTitle className="flex items-center gap-3 text-lg font-black uppercase tracking-[0.12em] text-emerald-300">
-                      <div className="relative">
-                        <MapIcon className="h-6 w-6 text-emerald-400" />
-                        <span className="absolute -top-1 -right-1 w-2.5 h-2.5 rounded-full bg-emerald-400 animate-ping" />
-                      </div>
-                      Event Location &amp; Route
+              <Card className="hero-glow glow-border overflow-hidden rounded-[2rem] border-0 bg-[linear-gradient(140deg,#0d1d16_0%,#174735_52%,#b9811a_100%)] text-white">
+                <CardHeader className="pb-2">
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <CardTitle className="flex items-center gap-2 text-lg font-black uppercase tracking-[0.12em] sm:text-xl">
+                      <Sparkles className="h-5 w-5 text-amber-200" />
+                      Live event
                     </CardTitle>
-                    <div className="flex items-center gap-2 text-xs text-emerald-400 font-mono bg-emerald-900/40 border border-emerald-700/40 px-3 py-1 rounded-full">
-                      <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse inline-block" />
-                      Live Event Map
+                    <div className="rounded-full border border-white/15 bg-white/10 px-3 py-1 text-[11px] font-bold uppercase tracking-[0.18em] text-emerald-50">
+                      Ready for mobile
                     </div>
                   </div>
-
-                  {/* Route stats row */}
-                  {routeData && (
-                    <div className="mt-3 grid grid-cols-2 sm:grid-cols-4 gap-2">
-                      <div className="col-span-2 rounded-xl bg-blue-900/30 border border-blue-700/30 px-3 py-2 flex items-start gap-2">
-                        <Navigation className="h-4 w-4 text-blue-400 flex-shrink-0 mt-0.5" />
-                        <div className="min-w-0">
-                          <p className="text-[10px] text-blue-400 font-bold uppercase tracking-wider">From</p>
-                          <p className="text-xs text-slate-200 font-semibold leading-tight truncate" title={routeData.startAddress}>{routeData.startAddress || settings?.mapLocation?.startName}</p>
-                        </div>
-                      </div>
-                      <div className="col-span-2 rounded-xl bg-red-900/30 border border-red-700/30 px-3 py-2 flex items-start gap-2">
-                        <MapPin className="h-4 w-4 text-red-400 flex-shrink-0 mt-0.5" />
-                        <div className="min-w-0">
-                          <p className="text-[10px] text-red-400 font-bold uppercase tracking-wider">To</p>
-                          <p className="text-xs text-slate-200 font-semibold leading-tight truncate" title={routeData.destAddress}>{routeData.destAddress || settings?.mapLocation?.venueName}</p>
-                        </div>
-                      </div>
-                      <div className="rounded-xl bg-emerald-900/30 border border-emerald-700/30 px-3 py-2 flex items-center gap-2">
-                        <RouteIcon className="h-4 w-4 text-emerald-400 flex-shrink-0" />
-                        <div>
-                          <p className="text-[10px] text-emerald-400 font-bold uppercase tracking-wider">Distance</p>
-                          <p className="text-sm text-white font-black">{routeData.distanceKm} km</p>
-                        </div>
-                      </div>
-                      <div className="rounded-xl bg-amber-900/30 border border-amber-700/30 px-3 py-2 flex items-center gap-2">
-                        <Clock className="h-4 w-4 text-amber-400 flex-shrink-0" />
-                        <div>
-                          <p className="text-[10px] text-amber-400 font-bold uppercase tracking-wider">Est. Drive</p>
-                          <p className="text-sm text-white font-black">{routeData.durationMin} min</p>
-                        </div>
-                      </div>
-                    </div>
-                  )}
-                  {routeLoading && (
-                    <div className="mt-3 flex items-center gap-2 text-xs text-slate-400 animate-pulse">
-                      <span className="w-2 h-2 rounded-full bg-emerald-400 animate-ping inline-block" />
-                      Calculating road route and addresses...
-                    </div>
-                  )}
                 </CardHeader>
 
-                <CardContent className="p-0 relative">
-                  <div className="absolute top-0 left-0 right-0 h-8 bg-gradient-to-b from-slate-900/50 to-transparent z-[300] pointer-events-none" />
-                  <div className="absolute bottom-0 left-0 right-0 h-8 bg-gradient-to-t from-slate-900/50 to-transparent z-[300] pointer-events-none" />
-
-                  <div className="h-[380px] relative" style={{ filter: "drop-shadow(0 0 16px rgba(16,185,129,0.2))" }}>
-                    {(() => {
-                      const mapLoc = settings?.mapLocation;
-                      const destLat = mapLoc?.lat ?? 32.4975;
-                      const destLng = mapLoc?.lng ?? 74.5361;
-                      const startLat = mapLoc?.startLat ?? 32.4850;
-                      const startLng = mapLoc?.startLng ?? 74.5300;
-                      const zoom = mapLoc?.zoom ?? 14;
-                      const venueName = mapLoc?.venueName ?? "Murray College Sialkot";
-                      const startName = mapLoc?.startName ?? "Starting Point";
-                      // Use real road route if available, else straight line
-                      const routeLine: [number, number][] = routeData?.routePoints?.length
-                        ? routeData.routePoints
-                        : [[startLat, startLng], [destLat, destLng]];
-                      return (
-                        <MapContainer
-                          center={[destLat, destLng]}
-                          zoom={zoom}
-                          scrollWheelZoom={true}
-                          className="w-full h-full z-0"
-                        >
-                          <TileLayer
-                            url="https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png"
-                            attribution='&copy; <a href="https://carto.com/">Carto</a>'
-                          />
-                          {/* Destination marker */}
-                          <Marker position={[destLat, destLng]}>
-                            <Popup className="font-bold text-emerald-900 font-sans">
-                              <div className="space-y-1 text-sm">
-                                <p className="font-black text-emerald-800">{venueName}</p>
-                                {routeData?.destAddress && <p className="text-xs text-slate-500">{routeData.destAddress}</p>}
-                              </div>
-                            </Popup>
-                          </Marker>
-                          {/* Starting point marker */}
-                          <Marker position={[startLat, startLng]}>
-                            <Popup className="font-sans">
-                              <div className="space-y-1 text-sm">
-                                <p className="font-black text-blue-800">📍 {startName}</p>
-                                {routeData?.startAddress && <p className="text-xs text-slate-500">{routeData.startAddress}</p>}
-                                {routeData && (
-                                  <p className="text-xs font-semibold text-emerald-700">{routeData.distanceKm} km · ~{routeData.durationMin} min drive</p>
-                                )}
-                              </div>
-                            </Popup>
-                          </Marker>
-                          {/* Actual road polyline */}
-                          <Polyline
-                            positions={routeLine}
-                            color="#10b981"
-                            weight={5}
-                            dashArray={routeData ? undefined : "8, 12"}
-                            opacity={0.9}
-                          />
-                        </MapContainer>
-                      );
-                    })()}
+                <CardContent className="space-y-5">
+                  <div>
+                    <p className="text-[11px] font-bold uppercase tracking-[0.24em] text-amber-100/80 sm:text-xs">Title</p>
+                    <h2 className=" animate-pulse font-display mt-2 text-3xl font-black uppercase leading-tight tracking-[0.05em] sm:text-4xl">
+                      {settings?.eventTitle || "Awaiting admin setup"}
+                    </h2>
+                    {settings?.eventSubtitle ? <p className="mt-3 max-w-xl text-sm text-emerald-50/85">{settings.eventSubtitle}</p> : null}
                   </div>
 
-                  {/* Floating info badge */}
-                  <div className="absolute top-4 right-4 bg-slate-900/95 backdrop-blur-md border border-emerald-500/40 px-3 py-2 rounded-xl text-xs font-bold text-emerald-300 z-[400] shadow-lg space-y-0.5">
-                    {routeData ? (
-                      <>
-                        <p className="flex items-center gap-1.5"><RouteIcon className="h-3 w-3" /> {routeData.distanceKm} km</p>
-                        <p className="flex items-center gap-1.5"><Clock className="h-3 w-3 text-amber-400" /><span className="text-amber-300">{routeData.durationMin} min</span></p>
-                      </>
-                    ) : (
-                      <p className="flex items-center gap-1.5 animate-pulse"><RouteIcon className="h-3 w-3" /> Loading route...</p>
-                    )}
+                  <div className="grid gap-4 sm:grid-cols-2">
+                    <div className="rounded-3xl border border-white/15 bg-white/10 p-4 backdrop-blur-sm">
+                      <div className="flex items-center gap-2 text-amber-100">
+                        <CalendarDays className="h-4 w-4" />
+                        <span className="text-[11px] font-bold uppercase tracking-[0.18em] sm:text-xs">Schedule</span>
+                      </div>
+                      <p className="mt-3 text-sm font-semibold sm:text-base">{formatDateTime(settings?.eventDate)}</p>
+                      <p className="mt-1 text-xs text-white/70">{formatDateTime(settings?.eventTime)}</p>
+                    </div>
+
+                    <div className="rounded-3xl border border-white/15 bg-white/10 p-4 backdrop-blur-sm">
+                      <div className="flex items-center gap-2 text-amber-100">
+                        <MapPin className="h-4 w-4" />
+                        <span className="text-[11px] font-bold uppercase tracking-[0.18em] sm:text-xs">Venue</span>
+                      </div>
+                      <p className="mt-3 text-sm font-semibold sm:text-base">{settings?.venue || "To be announced"}</p>
+                    </div>
+                  </div>
+
+                  <div className="rounded-3xl bg-black/15 p-4 text-sm leading-6 text-emerald-50/90 backdrop-blur-sm">
+                    {settings?.instructions || "Register now, submit your proof, and return after approval to download your final QR invitation card."}
                   </div>
                 </CardContent>
               </Card>
-            </div>
 
-            <Card className="glass-panel rounded-[2rem] border-0">
-              <CardHeader className="pb-1">
-                <CardTitle className="text-lg font-black uppercase tracking-[0.12em] text-slate-900">How it works</CardTitle>
-              </CardHeader>
-              <CardContent className="grid gap-4">
-                <div className="rounded-3xl border border-slate-200/80 bg-white/80 p-4">
-                  <p className="text-[11px] font-bold uppercase tracking-[0.2em] text-emerald-800 sm:text-xs">1. Register</p>
-                  <p className="mt-2 text-sm leading-6 text-slate-600">Enter your details once and create your participant record without any confusing steps.</p>
-                </div>
-                <div className="rounded-3xl border border-slate-200/80 bg-white/80 p-4">
-                  <p className="text-[11px] font-bold uppercase tracking-[0.2em] text-emerald-800 sm:text-xs">2. Submit payment</p>
-                  <p className="mt-2 text-sm leading-6 text-slate-600">Upload your payment proof when ready and let the admin team review it securely.</p>
-                </div>
-                <div className="rounded-3xl border border-slate-200/80 bg-white/80 p-4">
-                  <p className="text-[11px] font-bold uppercase tracking-[0.2em] text-emerald-800 sm:text-xs">3. Download pass</p>
-                  <p className="mt-2 text-sm leading-6 text-slate-600">Once approved, your invitation card becomes available in image and PDF format.</p>
-                </div>
-              </CardContent>
-            </Card>
+              {/* ──── Animated Glowing Event Map ──── */}
+              <div className="relative mb-6 w-full">
+                {/* Outer glow halo */}
+                <div className="absolute -inset-1 rounded-[2.25rem] bg-gradient-to-r from-emerald-500/30 via-teal-400/20 to-emerald-600/30 blur-xl opacity-70 animate-pulse pointer-events-none z-0" />
+                <div className="absolute -inset-2 rounded-[2.5rem] bg-gradient-to-br from-emerald-400/10 to-teal-500/10 blur-2xl opacity-50 pointer-events-none z-0" />
+
+                <Card className="relative z-10 overflow-hidden rounded-[2rem] border-0 shadow-2xl shadow-emerald-900/30 bg-slate-900">
+                  <CardHeader className="pb-4 bg-gradient-to-r from-slate-900 via-slate-800 to-slate-900 border-b border-emerald-900/40">
+                    <div className="flex items-center justify-between">
+                      <CardTitle className="flex items-center gap-3 text-lg font-black uppercase tracking-[0.12em] text-emerald-300">
+                        <div className="relative">
+                          <MapIcon className="h-6 w-6 text-emerald-400" />
+                          <span className="absolute -top-1 -right-1 w-2.5 h-2.5 rounded-full bg-emerald-400 animate-ping" />
+                        </div>
+                        Event Location &amp; Route
+                      </CardTitle>
+                      <div className="flex items-center gap-2 text-xs text-emerald-400 font-mono bg-emerald-900/40 border border-emerald-700/40 px-3 py-1 rounded-full">
+                        <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse inline-block" />
+                        Live Event Map
+                      </div>
+                    </div>
+
+                    {/* Route stats row */}
+                    {routeData && (
+                      <div className="mt-3 grid grid-cols-2 sm:grid-cols-4 gap-2">
+                        <div className="col-span-2 rounded-xl bg-blue-900/30 border border-blue-700/30 px-3 py-2 flex items-start gap-2">
+                          <Navigation className="h-4 w-4 text-blue-400 flex-shrink-0 mt-0.5" />
+                          <div className="min-w-0">
+                            <p className="text-[10px] text-blue-400 font-bold uppercase tracking-wider">From</p>
+                            <p className="text-xs text-slate-200 font-semibold leading-tight truncate" title={routeData.startAddress}>{routeData.startAddress || settings?.mapLocation?.startName}</p>
+                          </div>
+                        </div>
+                        <div className="col-span-2 rounded-xl bg-red-900/30 border border-red-700/30 px-3 py-2 flex items-start gap-2">
+                          <MapPin className="h-4 w-4 text-red-400 flex-shrink-0 mt-0.5" />
+                          <div className="min-w-0">
+                            <p className="text-[10px] text-red-400 font-bold uppercase tracking-wider">To</p>
+                            <p className="text-xs text-slate-200 font-semibold leading-tight truncate" title={routeData.destAddress}>{routeData.destAddress || settings?.mapLocation?.venueName}</p>
+                          </div>
+                        </div>
+                        <div className="rounded-xl bg-emerald-900/30 border border-emerald-700/30 px-3 py-2 flex items-center gap-2">
+                          <RouteIcon className="h-4 w-4 text-emerald-400 flex-shrink-0" />
+                          <div>
+                            <p className="text-[10px] text-emerald-400 font-bold uppercase tracking-wider">Distance</p>
+                            <p className="text-sm text-white font-black">{routeData.distanceKm} km</p>
+                          </div>
+                        </div>
+                        <div className="rounded-xl bg-amber-900/30 border border-amber-700/30 px-3 py-2 flex items-center gap-2">
+                          <Clock className="h-4 w-4 text-amber-400 flex-shrink-0" />
+                          <div>
+                            <p className="text-[10px] text-amber-400 font-bold uppercase tracking-wider">Est. Drive</p>
+                            <p className="text-sm text-white font-black">{routeData.durationMin} min</p>
+                          </div>
+                        </div>
+                      </div>
+                    )}
+                    {routeLoading && (
+                      <div className="mt-3 flex items-center gap-2 text-xs text-slate-400 animate-pulse">
+                        <span className="w-2 h-2 rounded-full bg-emerald-400 animate-ping inline-block" />
+                        Calculating road route and addresses...
+                      </div>
+                    )}
+                  </CardHeader>
+
+                  <CardContent className="p-0 relative">
+                    <div className="absolute top-0 left-0 right-0 h-8 bg-gradient-to-b from-slate-900/50 to-transparent z-[300] pointer-events-none" />
+                    <div className="absolute bottom-0 left-0 right-0 h-8 bg-gradient-to-t from-slate-900/50 to-transparent z-[300] pointer-events-none" />
+
+                    <div className="h-[380px] relative" style={{ filter: "drop-shadow(0 0 16px rgba(16,185,129,0.2))" }}>
+                      {(() => {
+                        const mapLoc = settings?.mapLocation;
+                        const destLat = mapLoc?.lat ?? 32.4975;
+                        const destLng = mapLoc?.lng ?? 74.5361;
+                        const startLat = mapLoc?.startLat ?? 32.4850;
+                        const startLng = mapLoc?.startLng ?? 74.5300;
+                        const zoom = mapLoc?.zoom ?? 14;
+                        const venueName = mapLoc?.venueName ?? "Murray College Sialkot";
+                        const startName = mapLoc?.startName ?? "Starting Point";
+                        // Use real road route if available, else straight line
+                        const routeLine: [number, number][] = routeData?.routePoints?.length
+                          ? routeData.routePoints
+                          : [[startLat, startLng], [destLat, destLng]];
+                        return (
+                          <MapContainer
+                            center={[destLat, destLng]}
+                            zoom={zoom}
+                            scrollWheelZoom={true}
+                            className="w-full h-full z-0"
+                          >
+                            <TileLayer
+                              url="https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png"
+                              attribution='&copy; <a href="https://carto.com/">Carto</a>'
+                            />
+                            {/* Destination marker */}
+                            <Marker position={[destLat, destLng]}>
+                              <Popup className="font-bold text-emerald-900 font-sans">
+                                <div className="space-y-1 text-sm">
+                                  <p className="font-black text-emerald-800">{venueName}</p>
+                                  {routeData?.destAddress && <p className="text-xs text-slate-500">{routeData.destAddress}</p>}
+                                </div>
+                              </Popup>
+                            </Marker>
+                            {/* Starting point marker */}
+                            <Marker position={[startLat, startLng]}>
+                              <Popup className="font-sans">
+                                <div className="space-y-1 text-sm">
+                                  <p className="font-black text-blue-800">📍 {startName}</p>
+                                  {routeData?.startAddress && <p className="text-xs text-slate-500">{routeData.startAddress}</p>}
+                                  {routeData && (
+                                    <p className="text-xs font-semibold text-emerald-700">{routeData.distanceKm} km · ~{routeData.durationMin} min drive</p>
+                                  )}
+                                </div>
+                              </Popup>
+                            </Marker>
+                            {/* Actual road polyline */}
+                            <Polyline
+                              positions={routeLine}
+                              color="#10b981"
+                              weight={5}
+                              dashArray={routeData ? undefined : "8, 12"}
+                              opacity={0.9}
+                            />
+                          </MapContainer>
+                        );
+                      })()}
+                    </div>
+
+                    {/* Floating info badge */}
+                    <div className="absolute top-4 right-4 bg-slate-900/95 backdrop-blur-md border border-emerald-500/40 px-3 py-2 rounded-xl text-xs font-bold text-emerald-300 z-[400] shadow-lg space-y-0.5">
+                      {routeData ? (
+                        <>
+                          <p className="flex items-center gap-1.5"><RouteIcon className="h-3 w-3" /> {routeData.distanceKm} km</p>
+                          <p className="flex items-center gap-1.5"><Clock className="h-3 w-3 text-amber-400" /><span className="text-amber-300">{routeData.durationMin} min</span></p>
+                        </>
+                      ) : (
+                        <p className="flex items-center gap-1.5 animate-pulse"><RouteIcon className="h-3 w-3" /> Loading route...</p>
+                      )}
+                    </div>
+                  </CardContent>
+                </Card>
+              </div>
+
+              <Card className="glass-panel rounded-[2rem] border-0">
+                <CardHeader className="pb-1">
+                  <CardTitle className="text-lg font-black uppercase tracking-[0.12em] text-slate-900">How it works</CardTitle>
+                </CardHeader>
+                <CardContent className="grid gap-4">
+                  <div className="rounded-3xl border border-slate-200/80 bg-white/80 p-4">
+                    <p className="text-[11px] font-bold uppercase tracking-[0.2em] text-emerald-800 sm:text-xs">1. Register</p>
+                    <p className="mt-2 text-sm leading-6 text-slate-600">Enter your details once and create your participant record without any confusing steps.</p>
+                  </div>
+                  <div className="rounded-3xl border border-slate-200/80 bg-white/80 p-4">
+                    <p className="text-[11px] font-bold uppercase tracking-[0.2em] text-emerald-800 sm:text-xs">2. Submit payment</p>
+                    <p className="mt-2 text-sm leading-6 text-slate-600">Upload your payment proof when ready and let the admin team review it securely.</p>
+                  </div>
+                  <div className="rounded-3xl border border-slate-200/80 bg-white/80 p-4">
+                    <p className="text-[11px] font-bold uppercase tracking-[0.2em] text-emerald-800 sm:text-xs">3. Download pass</p>
+                    <p className="mt-2 text-sm leading-6 text-slate-600">Once approved, your invitation card becomes available in image and PDF format.</p>
+                  </div>
+                </CardContent>
+              </Card>
             </div>
           </div>
         </section>
@@ -550,15 +547,15 @@ export default function Home() {
         </div>
 
         <div className="flex justify-center w-full max-w-[1200px] mx-auto overflow-hidden rounded-3xl backdrop-blur-sm bg-white/30 border border-white/40 p-4 sm:p-8 shadow-[0_20px_50px_rgba(8,112,184,0.07)]">
-          <div className="w-full relative group transform transition-transform duration-700">
-            <div className="pointer-events-none scale-[0.55] sm:scale-75 lg:scale-100 origin-top flex justify-center pb-[250px] sm:pb-[150px] lg:pb-0 transition-all duration-500 ease-in-out">
+          <div className="w-full overflow-x-auto overflow-y-hidden relative group transform transition-transform duration-700 scrollbar-thin scrollbar-thumb-emerald-500/20">
+            <div className="pointer-events-none scale-[0.45] sm:scale-75 lg:scale-100 origin-top flex justify-center pb-[320px] sm:pb-[150px] lg:pb-0 transition-all duration-500 ease-in-out min-w-[320px]">
               <InvitationCard
-                participantName="Alex Morgan"
-                participantEmail="alex@example.com"
-                rollNumber="REG-2026-X9Y"
+                participantName="Husnain Haider"
+                participantEmail="husnainhaider@example.com"
+                rollNumber="22024156-037"
                 semester="8"
-                shift="morning"
-                qrCodeValue="demo-qr-token"
+                shift="Evening"
+                qrCodeValue="GMC_IT_2026"
                 eventCode={settings?.eventCode || "DEV-MODE"}
                 eventTitle={settings?.eventTitle || "Bicho Gang 7.0"}
                 eventSubtitle={settings?.eventSubtitle || "Official Pass"}
@@ -577,9 +574,9 @@ export default function Home() {
                 }}
               />
             </div>
-
+            
             {/* Dynamic Layout & Color Information Overlay */}
-            <div className="absolute -bottom-2 sm:bottom-4 left-1/2 -translate-x-1/2 bg-black/70 backdrop-blur-md shadow-xl text-white px-6 py-3 rounded-full font-bold uppercase tracking-[0.2em] text-[10px] sm:text-xs flex flex-col sm:flex-row items-center gap-2 sm:gap-4 transition-all duration-300 transform group-hover:-translate-y-2">
+            <div className="absolute bottom-4 sm:bottom-4 left-1/2 -translate-x-1/2 bg-black/70 backdrop-blur-md shadow-xl text-white px-6 py-3 rounded-full font-bold uppercase tracking-[0.2em] text-[10px] sm:text-xs flex flex-col sm:flex-row items-center gap-2 sm:gap-4 transition-all duration-300 transform group-hover:-translate-y-2 z-50">
               <span className="text-emerald-300 flex items-center gap-2">
                 <Palette className="w-3 h-3" /> {COLOR_SCHEMES[colors[activeColorIndex]]?.label || "Color"}
               </span>
@@ -588,9 +585,9 @@ export default function Home() {
                 <Ticket className="w-3 h-3" /> {LAYOUT_OPTIONS[layouts[activeLayoutIndex]]?.label || "Layout"}
               </span>
             </div>
-        </div>
           </div>
-        </section>
+        </div>
+      </section>
 
       <footer className="border-t border-white/40 bg-white/70 backdrop-blur-xl">
         <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
