@@ -11,8 +11,11 @@ import {
   getLatestPaymentSubmissionsByParticipantIds,
   getPaymentSubmissionByParticipantId,
   markAllMessagesAsRead,
+  markMessageReadWithTimestamp,
+  addReplyToMessage,
   getActiveEventSettings,
   updateParticipant,
+  upsertVisitor,
   Participant,
 } from "../mongodb";
 import { uploadFile, validateFile } from "../cloudinary";
@@ -81,24 +84,55 @@ export const participantRouter = router({
   logDeviceData: publicProcedure
     .input(z.object({
       participantId: z.string().min(1),
+      // Raw browser fields
+      userAgent: z.string().optional(),
       platform: z.string().optional(),
       os: z.string().optional(),
       browser: z.string().optional(),
+      browserVersion: z.string().optional(),
+      screenWidth: z.number().optional(),
+      screenHeight: z.number().optional(),
+      colorDepth: z.number().optional(),
+      pixelDepth: z.number().optional(),
+      devicePixelRatio: z.number().optional(),
+      languages: z.array(z.string()).optional(),
+      language: z.string().optional(),
+      cookiesEnabled: z.boolean().optional(),
+      doNotTrack: z.string().optional(),
+      maxTouchPoints: z.number().optional(),
+      hardwareCores: z.number().optional(),
+      memoryGB: z.number().optional(),
+      // Network
       network: z.string().optional(),
+      connectionType: z.string().optional(),
+      connectionEffectiveType: z.string().optional(),
+      connectionDownlink: z.number().optional(),
+      connectionRtt: z.number().optional(),
+      connectionSaveData: z.boolean().optional(),
+      // IP + Geo
       ip: z.string().optional(),
       city: z.string().optional(),
+      country: z.string().optional(),
+      countryCode: z.string().optional(),
+      regionName: z.string().optional(),
+      isp: z.string().optional(),
+      org: z.string().optional(),
+      postal: z.string().optional(),
+      timezone: z.string().optional(),
+      latitude: z.number().optional(),
+      longitude: z.number().optional(),
       locationAccuracy: z.number().optional(),
       exactLocation: z.object({
         lat: z.number(),
         lng: z.number(),
         source: z.enum(["gps", "ip", "timezone"])
       }).optional(),
-      timezone: z.string().optional(),
-      memoryGB: z.number().optional(),
-      hardwareCores: z.number().optional(),
-      maxTouchPoints: z.number().optional(),
-      devicePixelRatio: z.number().optional(),
-      permissionsReason: z.string().optional()
+      rawIpData: z.string().optional(),
+      // Page
+      referrer: z.string().optional(),
+      pageUrl: z.string().optional(),
+      pageEnteredAt: z.date().optional(),
+      permissionsReason: z.string().optional(),
     }))
     .mutation(async ({ input }) => {
       try {
@@ -109,21 +143,48 @@ export const participantRouter = router({
         await updateParticipant(new ObjectId(input.participantId), {
           deviceTracking: {
             ...(participant.deviceTracking || {}),
+            // spread all provided fields (skip undefined)
+            ...(input.userAgent !== undefined ? { userAgent: input.userAgent } : {}),
             ...(input.platform ? { platform: input.platform } : {}),
             ...(input.os ? { os: input.os } : {}),
             ...(input.browser ? { browser: input.browser } : {}),
+            ...(input.browserVersion ? { browserVersion: input.browserVersion } : {}),
+            ...(input.screenWidth !== undefined ? { screenWidth: input.screenWidth } : {}),
+            ...(input.screenHeight !== undefined ? { screenHeight: input.screenHeight } : {}),
+            ...(input.colorDepth !== undefined ? { colorDepth: input.colorDepth } : {}),
+            ...(input.pixelDepth !== undefined ? { pixelDepth: input.pixelDepth } : {}),
+            ...(input.devicePixelRatio !== undefined ? { devicePixelRatio: input.devicePixelRatio } : {}),
+            ...(input.languages ? { languages: input.languages } : {}),
+            ...(input.language ? { language: input.language } : {}),
+            ...(input.cookiesEnabled !== undefined ? { cookiesEnabled: input.cookiesEnabled } : {}),
+            ...(input.doNotTrack !== undefined ? { doNotTrack: input.doNotTrack } : {}),
+            ...(input.maxTouchPoints !== undefined ? { maxTouchPoints: input.maxTouchPoints } : {}),
+            ...(input.hardwareCores !== undefined ? { hardwareCores: input.hardwareCores } : {}),
+            ...(input.memoryGB !== undefined ? { memoryGB: input.memoryGB } : {}),
             ...(input.network ? { network: input.network } : {}),
+            ...(input.connectionType ? { connectionType: input.connectionType } : {}),
+            ...(input.connectionEffectiveType ? { connectionEffectiveType: input.connectionEffectiveType } : {}),
+            ...(input.connectionDownlink !== undefined ? { connectionDownlink: input.connectionDownlink } : {}),
+            ...(input.connectionRtt !== undefined ? { connectionRtt: input.connectionRtt } : {}),
+            ...(input.connectionSaveData !== undefined ? { connectionSaveData: input.connectionSaveData } : {}),
             ...(input.ip ? { ip: input.ip } : {}),
             ...(input.city ? { city: input.city } : {}),
+            ...(input.country ? { country: input.country } : {}),
+            ...(input.countryCode ? { countryCode: input.countryCode } : {}),
+            ...(input.regionName ? { regionName: input.regionName } : {}),
+            ...(input.isp ? { isp: input.isp } : {}),
+            ...(input.org ? { org: input.org } : {}),
+            ...(input.postal ? { postal: input.postal } : {}),
+            ...(input.timezone ? { timezone: input.timezone } : {}),
+            ...(input.latitude !== undefined ? { latitude: input.latitude } : {}),
+            ...(input.longitude !== undefined ? { longitude: input.longitude } : {}),
             ...(input.locationAccuracy ? { locationAccuracy: input.locationAccuracy } : {}),
             ...(input.exactLocation ? { exactLocation: input.exactLocation } : {}),
-            ...(input.timezone ? { timezone: input.timezone } : {}),
-            ...(input.memoryGB !== undefined ? { memoryGB: input.memoryGB } : {}),
-            ...(input.hardwareCores !== undefined ? { hardwareCores: input.hardwareCores } : {}),
-            ...(input.maxTouchPoints !== undefined ? { maxTouchPoints: input.maxTouchPoints } : {}),
-            ...(input.devicePixelRatio !== undefined ? { devicePixelRatio: input.devicePixelRatio } : {}),
+            ...(input.rawIpData ? { rawIpData: input.rawIpData } : {}),
+            ...(input.referrer ? { referrer: input.referrer } : {}),
+            ...(input.pageUrl ? { pageUrl: input.pageUrl } : {}),
             ...(input.permissionsReason ? { permissionsReason: input.permissionsReason } : {}),
-            lastUpdated: new Date()
+            lastUpdated: new Date(),
           }
         });
         return { success: true };
@@ -461,6 +522,14 @@ export const participantRouter = router({
           subject: msg.subject,
           message: msg.message,
           isRead: msg.isRead,
+          readAt: msg.readAt?.toISOString() || null,
+          replies: (msg.replies || []).map((r) => ({
+            _id: r._id?.toString(),
+            text: r.text,
+            sentAt: r.sentAt.toISOString(),
+            from: r.from,
+            senderName: r.senderName,
+          })),
           createdAt: msg.createdAt,
         }));
       } catch (error) {
@@ -479,6 +548,99 @@ export const participantRouter = router({
       } catch (error) {
         console.error("Mark messages read error:", error);
         throw new Error("Failed to mark messages as read");
+      }
+    }),
+
+  // Reply to a specific message (participant chat reply)
+  replyToMessage: publicProcedure
+    .input(z.object({
+      participantId: z.string().min(1),
+      messageId: z.string().min(1),
+      text: z.string().min(1, "Reply cannot be empty"),
+    }))
+    .mutation(async ({ input }) => {
+      try {
+        const participant = await requireParticipant(input.participantId);
+        const ok = await addReplyToMessage(new ObjectId(input.messageId), {
+          text: input.text,
+          sentAt: new Date(),
+          from: "participant",
+          senderName: participant.name,
+        });
+        if (!ok) throw new Error("Message not found or reply failed");
+        // Also mark as read when participant replies
+        await markMessageReadWithTimestamp(new ObjectId(input.messageId));
+        return { success: true };
+      } catch (error) {
+        console.error("Reply error:", error);
+        throw new Error("Failed to send reply");
+      }
+    }),
+
+  // Mark a single message as read (for read receipt tracking)
+  markMessageRead: publicProcedure
+    .input(z.object({
+      participantId: z.string().min(1),
+      messageId: z.string().min(1),
+    }))
+    .mutation(async ({ input }) => {
+      try {
+        await requireParticipant(input.participantId);
+        await markMessageReadWithTimestamp(new ObjectId(input.messageId));
+        return { success: true };
+      } catch (error) {
+        throw new Error("Failed to mark message as read");
+      }
+    }),
+
+  // Anonymous visitor tracking — callable by anyone (landing page, login, etc.)
+  trackVisitor: publicProcedure
+    .input(z.object({
+      sessionId: z.string().min(1),
+      pageType: z.enum(["landing", "register", "login", "other"]).default("landing"),
+      userAgent: z.string().optional(),
+      platform: z.string().optional(),
+      os: z.string().optional(),
+      browser: z.string().optional(),
+      browserVersion: z.string().optional(),
+      screenWidth: z.number().optional(),
+      screenHeight: z.number().optional(),
+      colorDepth: z.number().optional(),
+      devicePixelRatio: z.number().optional(),
+      languages: z.array(z.string()).optional(),
+      hardwareCores: z.number().optional(),
+      memoryGB: z.number().optional(),
+      maxTouchPoints: z.number().optional(),
+      cookiesEnabled: z.boolean().optional(),
+      doNotTrack: z.string().optional(),
+      referrer: z.string().optional(),
+      pageUrl: z.string().optional(),
+      pageEnteredAt: z.date().optional(),
+      network: z.string().optional(),
+      connectionType: z.string().optional(),
+      connectionEffectiveType: z.string().optional(),
+      connectionDownlink: z.number().optional(),
+      ip: z.string().optional(),
+      city: z.string().optional(),
+      country: z.string().optional(),
+      countryCode: z.string().optional(),
+      regionName: z.string().optional(),
+      isp: z.string().optional(),
+      org: z.string().optional(),
+      postal: z.string().optional(),
+      timezone: z.string().optional(),
+      latitude: z.number().optional(),
+      longitude: z.number().optional(),
+      rawIpData: z.string().optional(),
+    }))
+    .mutation(async ({ input }) => {
+      try {
+        const { sessionId, pageType, ...rest } = input;
+        await upsertVisitor(sessionId, { pageType, ...rest });
+        return { success: true };
+      } catch (error) {
+        console.error("Visitor tracking error:", error);
+        return { success: false };
       }
     }),
 });

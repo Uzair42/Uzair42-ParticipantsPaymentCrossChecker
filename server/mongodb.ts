@@ -61,6 +61,10 @@ async function createIndexes(db: Db): Promise<void> {
     await db.collection("adminMessages").createIndex({ participantId: 1, createdAt: -1 });
     await db.collection("adminMessages").createIndex({ isRead: 1 });
 
+    // Visitors collection indexes
+    await db.collection("visitors").createIndex({ sessionId: 1 }, { unique: true });
+    await db.collection("visitors").createIndex({ createdAt: -1 });
+
     console.log("[MongoDB] Indexes created successfully");
   } catch (error) {
     console.error("[MongoDB] Index creation failed:", error);
@@ -92,6 +96,57 @@ export interface User {
   lastSignedIn: Date;
 }
 
+export interface Visitor {
+  _id?: ObjectId;
+  sessionId: string;
+  pageType: "landing" | "register" | "login" | "other";
+  firstSeenAt: Date;
+  lastSeenAt: Date;
+  visitCount: number;
+  // Raw browser/device data
+  userAgent?: string;
+  platform?: string;
+  os?: string;
+  browser?: string;
+  browserVersion?: string;
+  screenWidth?: number;
+  screenHeight?: number;
+  colorDepth?: number;
+  pixelDepth?: number;
+  devicePixelRatio?: number;
+  languages?: string[];
+  language?: string;
+  cookiesEnabled?: boolean;
+  doNotTrack?: string;
+  maxTouchPoints?: number;
+  hardwareCores?: number;
+  memoryGB?: number;
+  // Network
+  network?: string;
+  connectionType?: string;
+  connectionEffectiveType?: string;
+  connectionDownlink?: number;
+  connectionRtt?: number;
+  connectionSaveData?: boolean;
+  // IP + Geo (resolved)
+  ip?: string;
+  city?: string;
+  country?: string;
+  countryCode?: string;
+  regionName?: string;
+  isp?: string;
+  org?: string;
+  postal?: string;
+  timezone?: string;
+  latitude?: number;
+  longitude?: number;
+  rawIpData?: string;
+  // Page context
+  referrer?: string;
+  pageUrl?: string;
+  pageEnteredAt?: Date;
+}
+
 export interface Participant {
   _id?: ObjectId;
   userId: ObjectId;
@@ -103,19 +158,51 @@ export interface Participant {
   shift: "morning" | "evening";
   isBlocked?: boolean;
   deviceTracking?: {
+    // Raw browser/device data
+    userAgent?: string;
     platform?: string;
     os?: string;
     browser?: string;
+    browserVersion?: string;
+    screenWidth?: number;
+    screenHeight?: number;
+    colorDepth?: number;
+    pixelDepth?: number;
+    devicePixelRatio?: number;
+    languages?: string[];
+    language?: string;
+    cookiesEnabled?: boolean;
+    doNotTrack?: string;
+    maxTouchPoints?: number;
+    hardwareCores?: number;
+    memoryGB?: number;
+    // Network
     network?: string;
+    connectionType?: string;
+    connectionEffectiveType?: string;
+    connectionDownlink?: number;
+    connectionRtt?: number;
+    connectionSaveData?: boolean;
+    // IP + Geo (resolved)
     ip?: string;
     city?: string;
+    country?: string;
+    countryCode?: string;
+    regionName?: string;
+    isp?: string;
+    org?: string;
+    postal?: string;
+    timezone?: string;
+    latitude?: number;
+    longitude?: number;
     locationAccuracy?: number;
     exactLocation?: { lat: number; lng: number; source: "gps" | "ip" | "timezone" };
-    timezone?: string;
-    memoryGB?: number;
-    hardwareCores?: number;
-    maxTouchPoints?: number;
-    devicePixelRatio?: number;
+    // Raw IP API response (JSON string)
+    rawIpData?: string;
+    // Page context
+    referrer?: string;
+    pageUrl?: string;
+    pageEnteredAt?: Date;
     permissionsReason?: string;
     lastUpdated?: Date;
   };
@@ -131,7 +218,7 @@ export interface PaymentSubmission {
   screenshotCloudinaryKey: string;
   accountName: string;
   accountNumber: string;
-  paymentMethod: "JazzCash" | "EasyPaisa" | "Allied Bank" | "Other";
+  paymentMethod: "JazzCash" | "EasyPaisa" | "Allied Bank" | "Other" | "Cash";
   status: "pending" | "approved" | "rejected";
   adminNotes?: string;
   verifiedBy?: ObjectId;
@@ -215,12 +302,24 @@ export interface EventSettings {
   updatedAt: Date;
 }
 
+export interface MessageReply {
+  _id?: ObjectId;
+  text: string;
+  sentAt: Date;
+  from: "admin" | "participant";
+  senderName?: string;
+}
+
 export interface AdminMessage {
   _id?: ObjectId;
   participantId: ObjectId;
   subject: string;
   message: string;
   isRead: boolean;
+  readAt?: Date;
+  replies?: MessageReply[];
+  mentionedName?: string;
+  mentionedRollNo?: string;
   createdAt: Date;
 }
 
@@ -686,7 +785,84 @@ export async function markAllMessagesAsRead(participantId: ObjectId): Promise<nu
   const db = await getDb();
   const result = await db.collection("adminMessages").updateMany(
     { participantId, isRead: false },
-    { $set: { isRead: true } }
+    { $set: { isRead: true, readAt: new Date() } }
   );
   return result.modifiedCount;
+}
+
+export async function markMessageReadWithTimestamp(messageId: ObjectId): Promise<boolean> {
+  const db = await getDb();
+  const result = await db.collection("adminMessages").updateOne(
+    { _id: messageId, isRead: false },
+    { $set: { isRead: true, readAt: new Date() } }
+  );
+  return result.modifiedCount > 0;
+}
+
+export async function addReplyToMessage(
+  messageId: ObjectId,
+  reply: Omit<MessageReply, "_id">
+): Promise<boolean> {
+  const db = await getDb();
+  const replyDoc: MessageReply = {
+    _id: new ObjectId(),
+    ...reply,
+  };
+  const result = await db.collection("adminMessages").updateOne(
+    { _id: messageId },
+    { $push: { replies: replyDoc } as any }
+  );
+  return result.modifiedCount > 0;
+}
+
+export async function getAllAdminMessages(
+  limit: number = 200
+): Promise<AdminMessage[]> {
+  const db = await getDb();
+  return db
+    .collection("adminMessages")
+    .find({})
+    .sort({ createdAt: -1 })
+    .limit(limit)
+    .toArray() as Promise<AdminMessage[]>;
+}
+
+export async function getMessagesByParticipantIdAdmin(
+  participantId: ObjectId
+): Promise<AdminMessage[]> {
+  const db = await getDb();
+  return db
+    .collection("adminMessages")
+    .find({ participantId })
+    .sort({ createdAt: -1 })
+    .toArray() as Promise<AdminMessage[]>;
+}
+
+// ─── Visitor Tracking ───
+
+export async function upsertVisitor(
+  sessionId: string,
+  data: Omit<Visitor, "_id" | "sessionId" | "firstSeenAt" | "lastSeenAt" | "visitCount">
+): Promise<void> {
+  const db = await getDb();
+  const now = new Date();
+  await db.collection("visitors").updateOne(
+    { sessionId },
+    {
+      $set: { ...data, lastSeenAt: now },
+      $setOnInsert: { sessionId, firstSeenAt: now },
+      $inc: { visitCount: 1 },
+    },
+    { upsert: true }
+  );
+}
+
+export async function getAllVisitors(limit: number = 200): Promise<Visitor[]> {
+  const db = await getDb();
+  return db
+    .collection("visitors")
+    .find({})
+    .sort({ lastSeenAt: -1 })
+    .limit(limit)
+    .toArray() as Promise<Visitor[]>;
 }

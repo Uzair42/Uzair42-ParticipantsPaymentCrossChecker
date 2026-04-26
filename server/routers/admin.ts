@@ -24,6 +24,11 @@ import {
   upsertActiveEventSettings,
   updatePaymentSubmission,
   updateParticipant,
+  getAllAdminMessages,
+  addReplyToMessage,
+  getMessagesByParticipantIdAdmin,
+  markMessageReadWithTimestamp,
+  getAllVisitors,
 } from "../mongodb";
 import { deleteFile } from "../cloudinary";
 import { createQRCodePayload, generateQRCodeData } from "../qrcode";
@@ -712,7 +717,7 @@ export const adminRouter = router({
   listParticipants: publicProcedure
     .input(
       z.object({
-        limit: z.number().min(1).max(200).default(100),
+        limit: z.number().min(1).max(500).default(100),
         skip: z.number().min(0).default(0),
       })
     )
@@ -1037,6 +1042,117 @@ export const adminRouter = router({
       }
     }),
 
+  sendQuickNote: publicProcedure
+    .input(
+      z.object({
+        participantId: z.string().optional(),
+        subject: z.string().min(1),
+        message: z.string().min(1),
+        type: z.enum(["info", "warning", "success", "alert"]).default("info"),
+        mentionedName: z.string().optional(),
+        mentionedRollNo: z.string().optional(),
+      })
+    )
+    .mutation(async ({ input }) => {
+      try {
+        if (input.participantId) {
+          const participant = await getParticipantById(new ObjectId(input.participantId));
+          if (!participant) throw new TRPCError({ code: "NOT_FOUND", message: "Participant not found" });
+          await createAdminMessage({
+            participantId: participant._id!,
+            subject: `[${input.type.toUpperCase()}] ${input.subject}`,
+            message: input.message,
+            mentionedName: input.mentionedName,
+            mentionedRollNo: input.mentionedRollNo,
+          } as any);
+          return { success: true, sent: 1, message: `Quick note sent to ${participant.name}` };
+        } else {
+          const participants = await getAllParticipants(1000, 0);
+          let sent = 0;
+          for (const p of participants) {
+            if (p._id) {
+              await createAdminMessage({
+                participantId: p._id,
+                subject: `📢 ${input.subject}`,
+                message: input.message,
+              });
+              sent++;
+            }
+          }
+          return { success: true, sent, message: `Quick note broadcast to ${sent} participants` };
+        }
+      } catch (error) {
+        if (error instanceof TRPCError) throw error;
+        throw new TRPCError({ code: "INTERNAL_SERVER_ERROR", message: "Failed to send quick note" });
+      }
+    }),
+
+  // Message center — all messages with read receipts + replies
+  getAllMessages: publicProcedure
+    .input(z.object({ limit: z.number().optional().default(200) }))
+    .query(async ({ input }) => {
+      try {
+        const messages = await getAllAdminMessages(input.limit);
+        // Fetch participant info for each unique participantId
+        const participantIdSet = new Set<string>();
+        messages.forEach((m) => participantIdSet.add(m.participantId.toString()));
+        const participantMap = new Map<string, { name: string; rollNumber: string }>();
+        for (const pid of Array.from(participantIdSet)) {
+          try {
+            const p = await getParticipantById(new ObjectId(pid));
+            if (p) participantMap.set(pid, { name: p.name, rollNumber: p.rollNumber });
+          } catch {}
+        }
+        return messages.map((m) => {
+          const pid = m.participantId.toString();
+          const pInfo = participantMap.get(pid);
+          return {
+            _id: m._id?.toString(),
+            participantId: pid,
+            participantName: pInfo?.name || m.mentionedName || "Unknown",
+            participantRollNo: pInfo?.rollNumber || m.mentionedRollNo || "",
+            subject: m.subject,
+            message: m.message,
+            isRead: m.isRead,
+            readAt: m.readAt?.toISOString() || null,
+            replies: (m.replies || []).map((r) => ({
+              _id: r._id?.toString(),
+              text: r.text,
+              sentAt: r.sentAt.toISOString(),
+              from: r.from,
+              senderName: r.senderName,
+            })),
+            createdAt: m.createdAt.toISOString(),
+          };
+        });
+      } catch (error) {
+        throw new TRPCError({ code: "INTERNAL_SERVER_ERROR", message: "Failed to fetch messages" });
+      }
+    }),
+
+  // Admin replies to a participant message
+  replyToMessageAsAdmin: publicProcedure
+    .input(z.object({
+      messageId: z.string().min(1),
+      text: z.string().min(1),
+      adminName: z.string().optional().default("Admin"),
+    }))
+    .mutation(async ({ input }) => {
+      try {
+        const ok = await addReplyToMessage(new ObjectId(input.messageId), {
+          text: input.text,
+          sentAt: new Date(),
+          from: "admin",
+          senderName: input.adminName,
+        });
+        if (!ok) throw new TRPCError({ code: "NOT_FOUND", message: "Message not found" });
+        return { success: true };
+      } catch (error) {
+        if (error instanceof TRPCError) throw error;
+        throw new TRPCError({ code: "INTERNAL_SERVER_ERROR", message: "Failed to send reply" });
+      }
+    }),
+
   resetCardCustomization: publicProcedure
     .input(
       z.object({
@@ -1065,5 +1181,24 @@ export const adminRouter = router({
         message: "Card customization reset to default template",
         settings: updated,
       };
+    }),
+
+  getVisitors: publicProcedure
+    .input(z.object({ limit: z.number().optional().default(200) }))
+    .query(async ({ input }) => {
+      try {
+        const visitors = await getAllVisitors(input.limit);
+        return visitors.map((v) => ({
+          ...v,
+          _id: v._id?.toString(),
+          firstSeenAt: v.firstSeenAt.toISOString(),
+          lastSeenAt: v.lastSeenAt.toISOString(),
+        }));
+      } catch (error) {
+        throw new TRPCError({
+          code: "INTERNAL_SERVER_ERROR",
+          message: "Failed to fetch visitors",
+        });
+      }
     }),
 });

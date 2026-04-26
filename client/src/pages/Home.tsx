@@ -4,6 +4,7 @@ import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { getParticipantSession } from "@/lib/participant-session";
 import { trpc } from "@/lib/trpc";
+import { gatherDeviceData, getVisitorSessionId } from "@/lib/device-utils";
 import BuildingIcon from "@/components/ui/BuildingIcon";
 import { InvitationCard } from "@/components/InvitationCard";
 import { COLOR_SCHEMES, LAYOUT_OPTIONS, CardLayout } from "@/types/cardDesigns";
@@ -11,7 +12,9 @@ import {
   ArrowRight,
   CalendarDays,
   CheckCircle2,
+  Clock,
   MapPin,
+  Navigation,
   Palette,
   ShieldCheck,
   Sparkles,
@@ -54,6 +57,25 @@ export default function Home() {
 
   // Activity tracking for logged in users on the landing page
   const pingActivityMutation = trpc.participant.pingActivity.useMutation();
+  const trackVisitorMutation = trpc.participant.trackVisitor.useMutation();
+
+  useEffect(() => {
+    const track = async () => {
+      try {
+        const sessionId = getVisitorSessionId();
+        const data = await gatherDeviceData();
+        trackVisitorMutation.mutate({
+          sessionId,
+          pageType: "landing",
+          ...data,
+        });
+      } catch (e) {
+        console.error("Visitor tracking failed", e);
+      }
+    };
+    // Track after a short delay to prioritize initial render
+    setTimeout(track, 1500);
+  }, []);
 
   useEffect(() => {
     if (!participantSession?.participantId) return;
@@ -81,6 +103,75 @@ export default function Home() {
     }, 2800);
     return () => clearInterval(timer);
   }, [colors.length, layouts.length]);
+
+  // ─── Route data from OSRM + Nominatim ───
+  const [routeData, setRouteData] = useState<{
+    distanceKm: string;
+    durationMin: string;
+    routePoints: [number, number][];
+    startAddress: string;
+    destAddress: string;
+  } | null>(null);
+  const [routeLoading, setRouteLoading] = useState(false);
+
+  useEffect(() => {
+    const mapLoc = settings?.mapLocation;
+    if (!mapLoc) return;
+
+    const { lat, lng, startLat, startLng } = mapLoc;
+    if (!lat || !lng || !startLat || !startLng) return;
+
+    setRouteLoading(true);
+
+    Promise.all([
+      // OSRM road route
+      fetch(
+        `https://router.project-osrm.org/route/v1/driving/${startLng},${startLat};${lng},${lat}?overview=full&geometries=geojson`
+      ).then((r) => r.json()),
+      // Nominatim reverse geocode - destination
+      fetch(
+        `https://nominatim.openstreetmap.org/reverse?lat=${lat}&lon=${lng}&format=json`,
+        { headers: { "Accept-Language": "en" } }
+      ).then((r) => r.json()),
+      // Nominatim reverse geocode - start
+      fetch(
+        `https://nominatim.openstreetmap.org/reverse?lat=${startLat}&lon=${startLng}&format=json`,
+        { headers: { "Accept-Language": "en" } }
+      ).then((r) => r.json()),
+    ])
+      .then(([osrm, destGeo, startGeo]) => {
+        const route = osrm?.routes?.[0];
+        if (!route) return;
+
+        const distanceKm = (route.distance / 1000).toFixed(1);
+        const durationMin = Math.round(route.duration / 60).toString();
+        const coords: [number, number][] = route.geometry.coordinates.map(
+          ([lng, lat]: [number, number]) => [lat, lng] as [number, number]
+        );
+
+        const fmtAddress = (geo: any) => {
+          const a = geo?.address;
+          if (!a) return "Unknown location";
+          return [
+            a.road || a.pedestrian || a.footway,
+            a.neighbourhood || a.suburb,
+            a.city || a.town || a.village,
+          ]
+            .filter(Boolean)
+            .join(", ");
+        };
+
+        setRouteData({
+          distanceKm,
+          durationMin,
+          routePoints: coords,
+          destAddress: fmtAddress(destGeo),
+          startAddress: fmtAddress(startGeo),
+        });
+      })
+      .catch(() => {})
+      .finally(() => setRouteLoading(false));
+  }, [settings?.mapLocation?.lat, settings?.mapLocation?.lng, settings?.mapLocation?.startLat, settings?.mapLocation?.startLng]);
 
   return (
     <div className="landing-shell min-h-screen text-slate-900">
@@ -226,60 +317,146 @@ export default function Home() {
               </CardContent>
             </Card>
 
-            {/* ──── Interactive Route Map ──── */}
-            <Card className="glass-panel p-4 overflow-hidden rounded-[2rem] border-0 mb-6 w-full">
-              <CardHeader className="p-5 bg-slate-900 text-white rounded-t-[2rem]">
-                <CardTitle className="flex items-center gap-2 text-lg font-black uppercase tracking-[0.12em]">
-                  <MapIcon className="h-5 w-5 text-emerald-400 animate-pulse" />
-                  Event Location Route &amp; Directions
-                </CardTitle>
-              </CardHeader>
-              <CardContent className="p-0 relative h-[360px]">
-                {(() => {
-                  const mapLoc = settings?.mapLocation;
-                  const destLat = mapLoc?.lat ?? 32.4975;
-                  const destLng = mapLoc?.lng ?? 74.5361;
-                  const startLat = mapLoc?.startLat ?? 32.4850;
-                  const startLng = mapLoc?.startLng ?? 74.5300;
-                  const zoom = mapLoc?.zoom ?? 14;
-                  const venueName = mapLoc?.venueName ?? "Murray College Sialkot";
-                  const startName = mapLoc?.startName ?? "Starting Point";
-                  return (
-                    <MapContainer
-                      center={[destLat, destLng]}
-                      zoom={zoom}
-                      scrollWheelZoom={true}
-                      className="w-full h-full z-0 font-mono"
-                    >
-                      <TileLayer
-                        url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
-                        attribution='&copy; <a href="https://osm.org/copyright">OpenStreetMap</a>'
-                      />
-                      <Marker position={[destLat, destLng]}>
-                        <Popup className="font-bold text-emerald-900 font-sans">
-                          <span className="flex items-center gap-1.5"><CheckCircle2 className="h-4 w-4 text-emerald-500" /> {venueName}</span>
-                        </Popup>
-                      </Marker>
-                      <Marker position={[startLat, startLng]}>
-                        <Popup className="font-sans text-blue-800">
-                          📍 {startName}
-                        </Popup>
-                      </Marker>
-                      <Polyline
-                        positions={[[startLat, startLng], [destLat, destLng]]}
-                        color="#10b981"
-                        dashArray="6, 10"
-                        weight={5}
-                      />
-                    </MapContainer>
-                  );
-                })()}
-                <div className="absolute top-3 right-3 bg-white/95 backdrop-blur-md px-3 py-1.5 rounded-full text-xs font-bold text-emerald-900 z-[400] shadow-md border border-emerald-100 flex items-center gap-1.5">
-                  <RouteIcon className="h-3 w-3" />
-                  {settings?.mapLocation?.venueName ?? "Sialkot Route Path"}
-                </div>
-              </CardContent>
-            </Card>
+            {/* ──── Animated Glowing Event Map ──── */}
+            <div className="relative mb-6 w-full">
+              {/* Outer glow halo */}
+              <div className="absolute -inset-1 rounded-[2.25rem] bg-gradient-to-r from-emerald-500/30 via-teal-400/20 to-emerald-600/30 blur-xl opacity-70 animate-pulse pointer-events-none z-0" />
+              <div className="absolute -inset-2 rounded-[2.5rem] bg-gradient-to-br from-emerald-400/10 to-teal-500/10 blur-2xl opacity-50 pointer-events-none z-0" />
+
+              <Card className="relative z-10 overflow-hidden rounded-[2rem] border-0 shadow-2xl shadow-emerald-900/30 bg-slate-900">
+                <CardHeader className="pb-4 bg-gradient-to-r from-slate-900 via-slate-800 to-slate-900 border-b border-emerald-900/40">
+                  <div className="flex items-center justify-between">
+                    <CardTitle className="flex items-center gap-3 text-lg font-black uppercase tracking-[0.12em] text-emerald-300">
+                      <div className="relative">
+                        <MapIcon className="h-6 w-6 text-emerald-400" />
+                        <span className="absolute -top-1 -right-1 w-2.5 h-2.5 rounded-full bg-emerald-400 animate-ping" />
+                      </div>
+                      Event Location &amp; Route
+                    </CardTitle>
+                    <div className="flex items-center gap-2 text-xs text-emerald-400 font-mono bg-emerald-900/40 border border-emerald-700/40 px-3 py-1 rounded-full">
+                      <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse inline-block" />
+                      Live Event Map
+                    </div>
+                  </div>
+
+                  {/* Route stats row */}
+                  {routeData && (
+                    <div className="mt-3 grid grid-cols-2 sm:grid-cols-4 gap-2">
+                      <div className="col-span-2 rounded-xl bg-blue-900/30 border border-blue-700/30 px-3 py-2 flex items-start gap-2">
+                        <Navigation className="h-4 w-4 text-blue-400 flex-shrink-0 mt-0.5" />
+                        <div className="min-w-0">
+                          <p className="text-[10px] text-blue-400 font-bold uppercase tracking-wider">From</p>
+                          <p className="text-xs text-slate-200 font-semibold leading-tight truncate" title={routeData.startAddress}>{routeData.startAddress || settings?.mapLocation?.startName}</p>
+                        </div>
+                      </div>
+                      <div className="col-span-2 rounded-xl bg-red-900/30 border border-red-700/30 px-3 py-2 flex items-start gap-2">
+                        <MapPin className="h-4 w-4 text-red-400 flex-shrink-0 mt-0.5" />
+                        <div className="min-w-0">
+                          <p className="text-[10px] text-red-400 font-bold uppercase tracking-wider">To</p>
+                          <p className="text-xs text-slate-200 font-semibold leading-tight truncate" title={routeData.destAddress}>{routeData.destAddress || settings?.mapLocation?.venueName}</p>
+                        </div>
+                      </div>
+                      <div className="rounded-xl bg-emerald-900/30 border border-emerald-700/30 px-3 py-2 flex items-center gap-2">
+                        <RouteIcon className="h-4 w-4 text-emerald-400 flex-shrink-0" />
+                        <div>
+                          <p className="text-[10px] text-emerald-400 font-bold uppercase tracking-wider">Distance</p>
+                          <p className="text-sm text-white font-black">{routeData.distanceKm} km</p>
+                        </div>
+                      </div>
+                      <div className="rounded-xl bg-amber-900/30 border border-amber-700/30 px-3 py-2 flex items-center gap-2">
+                        <Clock className="h-4 w-4 text-amber-400 flex-shrink-0" />
+                        <div>
+                          <p className="text-[10px] text-amber-400 font-bold uppercase tracking-wider">Est. Drive</p>
+                          <p className="text-sm text-white font-black">{routeData.durationMin} min</p>
+                        </div>
+                      </div>
+                    </div>
+                  )}
+                  {routeLoading && (
+                    <div className="mt-3 flex items-center gap-2 text-xs text-slate-400 animate-pulse">
+                      <span className="w-2 h-2 rounded-full bg-emerald-400 animate-ping inline-block" />
+                      Calculating road route and addresses...
+                    </div>
+                  )}
+                </CardHeader>
+
+                <CardContent className="p-0 relative">
+                  <div className="absolute top-0 left-0 right-0 h-8 bg-gradient-to-b from-slate-900/50 to-transparent z-[300] pointer-events-none" />
+                  <div className="absolute bottom-0 left-0 right-0 h-8 bg-gradient-to-t from-slate-900/50 to-transparent z-[300] pointer-events-none" />
+
+                  <div className="h-[380px] relative" style={{ filter: "drop-shadow(0 0 16px rgba(16,185,129,0.2))" }}>
+                    {(() => {
+                      const mapLoc = settings?.mapLocation;
+                      const destLat = mapLoc?.lat ?? 32.4975;
+                      const destLng = mapLoc?.lng ?? 74.5361;
+                      const startLat = mapLoc?.startLat ?? 32.4850;
+                      const startLng = mapLoc?.startLng ?? 74.5300;
+                      const zoom = mapLoc?.zoom ?? 14;
+                      const venueName = mapLoc?.venueName ?? "Murray College Sialkot";
+                      const startName = mapLoc?.startName ?? "Starting Point";
+                      // Use real road route if available, else straight line
+                      const routeLine: [number, number][] = routeData?.routePoints?.length
+                        ? routeData.routePoints
+                        : [[startLat, startLng], [destLat, destLng]];
+                      return (
+                        <MapContainer
+                          center={[destLat, destLng]}
+                          zoom={zoom}
+                          scrollWheelZoom={true}
+                          className="w-full h-full z-0"
+                        >
+                          <TileLayer
+                            url="https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png"
+                            attribution='&copy; <a href="https://carto.com/">Carto</a>'
+                          />
+                          {/* Destination marker */}
+                          <Marker position={[destLat, destLng]}>
+                            <Popup className="font-bold text-emerald-900 font-sans">
+                              <div className="space-y-1 text-sm">
+                                <p className="font-black text-emerald-800">{venueName}</p>
+                                {routeData?.destAddress && <p className="text-xs text-slate-500">{routeData.destAddress}</p>}
+                              </div>
+                            </Popup>
+                          </Marker>
+                          {/* Starting point marker */}
+                          <Marker position={[startLat, startLng]}>
+                            <Popup className="font-sans">
+                              <div className="space-y-1 text-sm">
+                                <p className="font-black text-blue-800">📍 {startName}</p>
+                                {routeData?.startAddress && <p className="text-xs text-slate-500">{routeData.startAddress}</p>}
+                                {routeData && (
+                                  <p className="text-xs font-semibold text-emerald-700">{routeData.distanceKm} km · ~{routeData.durationMin} min drive</p>
+                                )}
+                              </div>
+                            </Popup>
+                          </Marker>
+                          {/* Actual road polyline */}
+                          <Polyline
+                            positions={routeLine}
+                            color="#10b981"
+                            weight={5}
+                            dashArray={routeData ? undefined : "8, 12"}
+                            opacity={0.9}
+                          />
+                        </MapContainer>
+                      );
+                    })()}
+                  </div>
+
+                  {/* Floating info badge */}
+                  <div className="absolute top-4 right-4 bg-slate-900/95 backdrop-blur-md border border-emerald-500/40 px-3 py-2 rounded-xl text-xs font-bold text-emerald-300 z-[400] shadow-lg space-y-0.5">
+                    {routeData ? (
+                      <>
+                        <p className="flex items-center gap-1.5"><RouteIcon className="h-3 w-3" /> {routeData.distanceKm} km</p>
+                        <p className="flex items-center gap-1.5"><Clock className="h-3 w-3 text-amber-400" /><span className="text-amber-300">{routeData.durationMin} min</span></p>
+                      </>
+                    ) : (
+                      <p className="flex items-center gap-1.5 animate-pulse"><RouteIcon className="h-3 w-3" /> Loading route...</p>
+                    )}
+                  </div>
+                </CardContent>
+              </Card>
+            </div>
 
             <Card className="glass-panel rounded-[2rem] border-0">
               <CardHeader className="pb-1">

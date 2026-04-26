@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import React, { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -10,8 +10,10 @@ import { trpc } from "@/lib/trpc";
 import { clearAdminSession } from "@/lib/admin-session";
 import {
   ArrowLeft,
+  Bell,
   CalendarDays,
   CheckCircle2,
+  ChevronDown,
   Clock,
   Eye,
   Loader2,
@@ -20,6 +22,7 @@ import {
   Navigation,
   RefreshCw,
   Save,
+  Send,
   ShieldCheck,
   Sparkles,
   Trash2,
@@ -28,7 +31,7 @@ import {
 } from "lucide-react";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { ParticipantsPanel } from "@/components/ParticipantsPanel";
-import { MapContainer, TileLayer, Marker, Popup, Polyline } from "react-leaflet";
+import { MapContainer, TileLayer, Marker, Popup, Polyline, useMapEvents } from "react-leaflet";
 import "leaflet/dist/leaflet.css";
 import L from "leaflet";
 
@@ -39,6 +42,228 @@ if (typeof window !== "undefined" && typeof L !== "undefined") {
     iconUrl: "https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.7.1/images/marker-icon.png",
     shadowUrl: "https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.7.1/images/marker-shadow.png",
   });
+}
+
+// Create colored pin icons
+function makeColorIcon(color: string, label: string) {
+  return L.divIcon({
+    className: "",
+    html: `
+      <div style="display:flex;flex-direction:column;align-items:center;">
+        <div style="background:${color};width:14px;height:14px;border-radius:50%;border:2px solid white;box-shadow:0 2px 8px ${color}99;"></div>
+        <div style="width:2px;height:10px;background:${color};opacity:0.8;"></div>
+        <div style="font-size:9px;font-weight:700;color:${color};white-space:nowrap;margin-top:2px;text-shadow:0 0 4px white;">${label}</div>
+      </div>`,
+    iconSize: [60, 40],
+    iconAnchor: [30, 14],
+    popupAnchor: [0, -16],
+  });
+}
+
+type PinMode = "none" | "destination" | "start";
+
+function LocationClickHandler({
+  mode,
+  onPick,
+}: {
+  mode: PinMode;
+  onPick: (lat: number, lng: number) => void;
+}) {
+  useMapEvents({
+    click(e) {
+      if (mode !== "none") {
+        onPick(e.latlng.lat, e.latlng.lng);
+      }
+    },
+  });
+  return null;
+}
+
+function MapLocationPicker({
+  eventForm,
+  setEventForm,
+}: {
+  eventForm: EventFormState;
+  setEventForm: React.Dispatch<React.SetStateAction<EventFormState>>;
+}) {
+  const [pinMode, setPinMode] = React.useState<PinMode>("none");
+  const destLat = parseFloat(eventForm.mapLat);
+  const destLng = parseFloat(eventForm.mapLng);
+  const startLat = parseFloat(eventForm.mapStartLat);
+  const startLng = parseFloat(eventForm.mapStartLng);
+
+  if (!eventForm.mapLat || !eventForm.mapLng || isNaN(destLat) || isNaN(destLng)) return null;
+
+  return (
+    <div className="space-y-2">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <label className="text-xs font-semibold text-slate-600">Map Preview — click pins to reposition</label>
+        <div className="flex gap-2">
+          <button
+            type="button"
+            onClick={() => setPinMode(pinMode === "destination" ? "none" : "destination")}
+            className={`text-[11px] px-3 py-1.5 rounded-full font-bold border transition-all ${
+              pinMode === "destination"
+                ? "bg-red-500 text-white border-red-400 shadow-lg shadow-red-200"
+                : "bg-white text-red-600 border-red-200 hover:bg-red-50"
+            }`}
+          >
+            📍 {pinMode === "destination" ? "Click map →" : "Place Destination"}
+          </button>
+          <button
+            type="button"
+            onClick={() => setPinMode(pinMode === "start" ? "none" : "start")}
+            className={`text-[11px] px-3 py-1.5 rounded-full font-bold border transition-all ${
+              pinMode === "start"
+                ? "bg-blue-500 text-white border-blue-400 shadow-lg shadow-blue-200"
+                : "bg-white text-blue-600 border-blue-200 hover:bg-blue-50"
+            }`}
+          >
+            🔵 {pinMode === "start" ? "Click map →" : "Place Start Point"}
+          </button>
+        </div>
+      </div>
+      <div className={`rounded-xl overflow-hidden border h-80 relative transition-all ${
+        pinMode !== "none" ? "border-emerald-400 ring-2 ring-emerald-300" : "border-emerald-300"
+      }`}>
+        {pinMode !== "none" && (
+          <div className="absolute top-0 left-0 right-0 bg-emerald-600/90 text-white text-[11px] font-bold py-1.5 text-center z-[500] animate-pulse">
+            {pinMode === "destination" ? "📍 Click to drop destination pin" : "🔵 Click to drop start pin"}
+          </div>
+        )}
+        <MapContainer
+          key={`${eventForm.mapLat}-${eventForm.mapLng}-${eventForm.mapZoom}`}
+          center={[destLat, destLng]}
+          zoom={parseInt(eventForm.mapZoom) || 15}
+          scrollWheelZoom={true}
+          className={`w-full h-full z-0 ${pinMode !== "none" ? "[&_.leaflet-container]:cursor-crosshair" : ""}`}
+        >
+          <TileLayer url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png" />
+          <LocationClickHandler
+            mode={pinMode}
+            onPick={(lat, lng) => {
+              if (pinMode === "destination") {
+                setEventForm((prev) => ({ ...prev, mapLat: lat.toFixed(6), mapLng: lng.toFixed(6) }));
+              } else {
+                setEventForm((prev) => ({ ...prev, mapStartLat: lat.toFixed(6), mapStartLng: lng.toFixed(6) }));
+              }
+              setPinMode("none");
+            }}
+          />
+          <Marker position={[destLat, destLng]} icon={makeColorIcon("#ef4444", eventForm.mapVenueName || "Destination")}>
+            <Popup>{eventForm.mapVenueName || "Destination"}</Popup>
+          </Marker>
+          {!isNaN(startLat) && !isNaN(startLng) && (
+            <>
+              <Marker position={[startLat, startLng]} icon={makeColorIcon("#3b82f6", eventForm.mapStartName || "Start")}>
+                <Popup>{eventForm.mapStartName || "Starting Point"}</Popup>
+              </Marker>
+              <Polyline positions={[[startLat, startLng], [destLat, destLng]]} color="#10b981" dashArray="6,10" weight={4} />
+            </>
+          )}
+        </MapContainer>
+        <div className="absolute bottom-2 right-2 bg-white/90 backdrop-blur-sm text-[10px] font-bold text-slate-700 px-2 py-1 rounded-full z-[500] border border-slate-200 flex items-center gap-1.5">
+          🔴 Destination &nbsp;|&nbsp; 🔵 Start
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function QuickNotePanel({ onSend }: { onSend: (args: { subject: string; message: string; type: "info"|"warning"|"success"|"alert"; participantId?: string }) => Promise<{ message: string }> }) {
+  const [qnSubject, setQnSubject] = React.useState("");
+  const [qnMessage, setQnMessage] = React.useState("");
+  const [qnType, setQnType] = React.useState<"info" | "warning" | "success" | "alert">("info");
+  const [isPending, setIsPending] = React.useState(false);
+
+  const typeColors: Record<string, string> = {
+    info: "bg-cyan-50 border-cyan-200 text-cyan-700",
+    warning: "bg-amber-50 border-amber-200 text-amber-700",
+    success: "bg-emerald-50 border-emerald-200 text-emerald-700",
+    alert: "bg-red-50 border-red-200 text-red-700",
+  };
+  const typeIcons: Record<string, string> = { info: "💬", warning: "⚠️", success: "✅", alert: "🚨" };
+
+  return (
+    <Card className="border-0 bg-white/88 shadow-xl backdrop-blur">
+      <CardHeader className="pb-3 border-b border-slate-100">
+        <div className="flex items-center gap-2">
+          <Bell className="h-5 w-5 text-purple-600" />
+          <CardTitle className="text-slate-900">Quick In-App Notification</CardTitle>
+        </div>
+        <CardDescription>Send an instant notification — no email. Appears immediately on participant dashboards.</CardDescription>
+      </CardHeader>
+      <CardContent className="pt-5 space-y-4">
+        {/* Type pills */}
+        <div className="flex flex-wrap gap-2">
+          {(["info", "warning", "success", "alert"] as const).map((t) => (
+            <button
+              key={t}
+              type="button"
+              onClick={() => setQnType(t)}
+              className={`px-3 py-1.5 rounded-full text-xs font-bold border capitalize transition-all ${
+                qnType === t
+                  ? typeColors[t] + " ring-2 ring-offset-1 ring-current shadow-sm"
+                  : "bg-white border-slate-200 text-slate-500 hover:bg-slate-50"
+              }`}
+            >
+              {typeIcons[t]} {t}
+            </button>
+          ))}
+          <div className="ml-auto flex items-center gap-2">
+            <span className="text-[11px] font-bold text-slate-500 uppercase tracking-wider">📢 Broadcast to All</span>
+          </div>
+        </div>
+
+        <Input
+          placeholder="Notification title / subject..."
+          value={qnSubject}
+          onChange={(e) => setQnSubject(e.target.value)}
+        />
+        <Textarea
+          placeholder="Write the notification message... (appears instantly on participant dashboard)"
+          value={qnMessage}
+          onChange={(e) => setQnMessage(e.target.value)}
+          className="min-h-[80px]"
+        />
+
+        {/* Live preview */}
+        {qnSubject && qnMessage && (
+          <div className={`rounded-xl border p-4 text-sm flex items-start gap-3 ${typeColors[qnType]}`}>
+            <span className="text-lg leading-none flex-shrink-0">{typeIcons[qnType]}</span>
+            <div>
+              <p className="font-bold">{qnSubject}</p>
+              <p className="mt-0.5 opacity-90 text-xs leading-relaxed">{qnMessage}</p>
+            </div>
+          </div>
+        )}
+
+        <Button
+          onClick={async () => {
+            if (!qnSubject.trim() || !qnMessage.trim()) {
+              toast.error("Subject and message are both required");
+              return;
+            }
+            setIsPending(true);
+            try {
+              const res = await onSend({ subject: qnSubject.trim(), message: qnMessage.trim(), type: qnType });
+              toast.success(res.message);
+              setQnSubject("");
+              setQnMessage("");
+            } catch (e: any) {
+              toast.error(e?.message || "Failed to send notification");
+            } finally {
+              setIsPending(false);
+            }
+          }}
+          disabled={isPending}
+          className="w-full bg-purple-600 hover:bg-purple-700 text-white"
+        >
+          {isPending ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" />Sending...</> : <><Bell className="mr-2 h-4 w-4" />Send Notification</>}
+        </Button>
+      </CardContent>
+    </Card>
+  );
 }
 
 type EventFormState = {
@@ -112,6 +337,10 @@ export default function AdminDashboard() {
   const [filterPaymentType, setFilterPaymentType] = useState<"all" | "digital" | "cash">("all");
   const [eventForm, setEventForm] = useState<EventFormState>(EMPTY_FORM);
   const [showParticipantsPanel, setShowParticipantsPanel] = useState(false);
+  // Accordion toggles
+  const [showSettings, setShowSettings] = useState(true);
+  const [showMapSettings, setShowMapSettings] = useState(false);
+  const [showNotification, setShowNotification] = useState(false);
   const paymentsQuery = trpc.admin.listPayments.useQuery(
     {
       limit: 50,
@@ -143,6 +372,7 @@ export default function AdminDashboard() {
   const editParticipantMutation = trpc.admin.editParticipant.useMutation();
   const deletePaymentMutation = trpc.admin.deletePayment.useMutation();
   const sendMessageMutation = trpc.admin.sendPersonalizedMessage.useMutation();
+  const sendQuickNoteMutation = trpc.admin.sendQuickNote.useMutation();
 
   useEffect(() => {
     const settings = eventSettingsQuery.data?.settings;
@@ -654,18 +884,26 @@ export default function AdminDashboard() {
           </Card>
         </section>
 
-        <section className="grid gap-8 xl:grid-cols-[1.05fr_1.45fr]">
-          <Card className="border-0 bg-white/88 shadow-xl backdrop-blur">
-            <CardHeader>
-              <CardTitle className="flex items-center gap-2 text-slate-900">
+        <section className="space-y-4">
+          {/* ─── ACCORDION: Event Settings ─── */}
+          <Card className="border-0 bg-white/88 shadow-xl backdrop-blur overflow-hidden">
+            {/* Toggle Header */}
+            <button
+              type="button"
+              onClick={() => setShowSettings((v) => !v)}
+              className="w-full flex items-center justify-between px-6 py-4 hover:bg-slate-50 transition-colors"
+            >
+              <div className="flex items-center gap-2">
                 <ShieldCheck className="h-5 w-5 text-emerald-700" />
-                Event settings
-              </CardTitle>
-              <CardDescription>
-                These admin-entered details are merged with participant data to generate each downloadable QR card.
-              </CardDescription>
-            </CardHeader>
-            <CardContent className="space-y-4">
+                <div className="text-left">
+                  <h3 className="font-bold text-slate-900">Event Settings</h3>
+                  <p className="text-xs text-slate-500">Configure event details that appear on every invitation card</p>
+                </div>
+              </div>
+              <ChevronDown className={`h-5 w-5 text-slate-400 transition-transform duration-200 ${showSettings ? "rotate-180" : ""}`} />
+            </button>
+            {showSettings && (
+            <CardContent className="space-y-4 border-t border-slate-100">
               <div className="grid gap-4 sm:grid-cols-2">
                 <div className="space-y-2">
                   <label className="text-sm font-semibold text-slate-700">Event code</label>
@@ -714,13 +952,22 @@ export default function AdminDashboard() {
                 <Textarea value={eventForm.contactInfo} onChange={(e) => setEventForm((prev) => ({ ...prev, contactInfo: e.target.value }))} placeholder="Event desk: 0300-1234567 | support@murraycollege.edu" />
               </div>
 
-              {/* ──── Map Location Settings ──── */}
-              <div className="rounded-2xl border border-emerald-200 bg-emerald-50/60 p-5 space-y-4">
-                <div className="flex items-center gap-2">
-                  <MapPin className="h-5 w-5 text-emerald-700" />
-                  <h3 className="font-bold text-emerald-900 text-sm uppercase tracking-wider">Map Location Settings</h3>
-                </div>
-                <p className="text-xs text-slate-500">Set the destination and starting point that appear on the public landing page and participant dashboard map.</p>
+              {/* ──── Map Location Settings (sub-accordion) ──── */}
+              <div className="rounded-2xl border border-emerald-200 bg-emerald-50/60 overflow-hidden">
+                <button
+                  type="button"
+                  onClick={() => setShowMapSettings((v) => !v)}
+                  className="w-full flex items-center justify-between px-4 py-3 hover:bg-emerald-100/60 transition-colors"
+                >
+                  <div className="flex items-center gap-2">
+                    <MapPin className="h-4 w-4 text-emerald-700" />
+                    <span className="font-bold text-emerald-900 text-sm uppercase tracking-wider">Map Location Settings</span>
+                  </div>
+                  <ChevronDown className={`h-4 w-4 text-emerald-600 transition-transform duration-200 ${showMapSettings ? "rotate-180" : ""}`} />
+                </button>
+                {showMapSettings && (
+                <div className="p-4 space-y-4 border-t border-emerald-200">
+                  <p className="text-xs text-slate-500">Set the destination and starting point that appear on the landing page and participant dashboard map.</p>
 
                 <div className="grid gap-4 sm:grid-cols-2">
                   <div className="space-y-1.5">
@@ -799,39 +1046,8 @@ export default function AdminDashboard() {
                   </div>
                 </div>
 
-                {/* Live Map Preview */}
-                {eventForm.mapLat && eventForm.mapLng && !isNaN(parseFloat(eventForm.mapLat)) && !isNaN(parseFloat(eventForm.mapLng)) && (
-                  <div className="rounded-xl overflow-hidden border border-emerald-300 h-60 relative">
-                    <MapContainer
-                      key={`${eventForm.mapLat}-${eventForm.mapLng}-${eventForm.mapZoom}`}
-                      center={[parseFloat(eventForm.mapLat), parseFloat(eventForm.mapLng)]}
-                      zoom={parseInt(eventForm.mapZoom) || 15}
-                      scrollWheelZoom={true}
-                      className="w-full h-full z-0"
-                    >
-                      <TileLayer url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png" />
-                      <Marker position={[parseFloat(eventForm.mapLat), parseFloat(eventForm.mapLng)]}>
-                        <Popup>{eventForm.mapVenueName || "Destination"}</Popup>
-                      </Marker>
-                      {eventForm.mapStartLat && eventForm.mapStartLng && !isNaN(parseFloat(eventForm.mapStartLat)) && (
-                        <>
-                          <Marker position={[parseFloat(eventForm.mapStartLat), parseFloat(eventForm.mapStartLng)]}>
-                            <Popup>{eventForm.mapStartName || "Starting Point"}</Popup>
-                          </Marker>
-                          <Polyline
-                            positions={[
-                              [parseFloat(eventForm.mapStartLat), parseFloat(eventForm.mapStartLng)],
-                              [parseFloat(eventForm.mapLat), parseFloat(eventForm.mapLng)],
-                            ]}
-                            color="#10b981" dashArray="6,10" weight={4}
-                          />
-                        </>
-                      )}
-                    </MapContainer>
-                    <div className="absolute top-2 right-2 bg-white/90 backdrop-blur-sm text-[10px] font-bold text-emerald-900 px-2 py-1 rounded-full z-[500] border border-emerald-200">
-                      Live Preview
-                    </div>
-                  </div>
+                  <MapLocationPicker eventForm={eventForm} setEventForm={setEventForm} />
+                </div>
                 )}
               </div>
 
@@ -844,8 +1060,34 @@ export default function AdminDashboard() {
                 Save event settings
               </Button>
             </CardContent>
+            )}
           </Card>
 
+          {/* ─── ACCORDION: Quick In-App Notification ─── */}
+          <Card className="border-0 bg-white/88 shadow-xl backdrop-blur overflow-hidden">
+            <button
+              type="button"
+              onClick={() => setShowNotification((v) => !v)}
+              className="w-full flex items-center justify-between px-6 py-4 hover:bg-slate-50 transition-colors"
+            >
+              <div className="flex items-center gap-2">
+                <Bell className="h-5 w-5 text-purple-600" />
+                <div className="text-left">
+                  <h3 className="font-bold text-slate-900">Quick In-App Notification</h3>
+                  <p className="text-xs text-slate-500">Send a broadcast or targeted message — no email</p>
+                </div>
+              </div>
+              <ChevronDown className={`h-5 w-5 text-slate-400 transition-transform duration-200 ${showNotification ? "rotate-180" : ""}`} />
+            </button>
+            {showNotification && (
+              <div className="border-t border-slate-100">
+                <QuickNotePanel onSend={(args) => sendQuickNoteMutation.mutateAsync(args)} />
+              </div>
+            )}
+          </Card>
+
+
+          {/* ─── PAYMENTS FULL WIDTH ─── */}
           <Card className="border-0 bg-white/88 shadow-xl backdrop-blur">
             <CardHeader className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
               <div>
