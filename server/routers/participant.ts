@@ -17,6 +17,7 @@ import {
   updateParticipant,
   upsertVisitor,
   Participant,
+  getAllNotices,
 } from "../mongodb";
 import { uploadFile, validateFile } from "../cloudinary";
 import { ObjectId } from "mongodb";
@@ -642,5 +643,16 @@ export const participantRouter = router({
         console.error("Visitor tracking error:", error);
         return { success: false };
       }
+    }),
+
+   getActiveNotices: publicProcedure
+    .query(async () => {
+      const notices = await getAllNotices(false);
+      return notices.map(n => ({
+        ...n,
+        _id: n._id?.toString(),
+        createdAt: n.createdAt.toISOString(),
+        updatedAt: n.updatedAt.toISOString(),
+      }));
     }),
 });

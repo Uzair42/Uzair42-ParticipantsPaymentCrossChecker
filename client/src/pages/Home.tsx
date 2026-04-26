@@ -22,7 +22,11 @@ import {
   Users,
   Zap,
   Map as MapIcon,
-  Route as RouteIcon
+  Route as RouteIcon,
+  Megaphone,
+  AlertTriangle,
+  BellRing,
+  Info,
 } from "lucide-react";
 import { useLocation } from "wouter";
 import { MapContainer, TileLayer, Marker, Popup, Polyline } from "react-leaflet";
@@ -58,6 +62,10 @@ export default function Home() {
   // Activity tracking for logged in users on the landing page
   const pingActivityMutation = trpc.participant.pingActivity.useMutation();
   const trackVisitorMutation = trpc.participant.trackVisitor.useMutation();
+
+  const noticesQuery = trpc.participant.getActiveNotices.useQuery(undefined, {
+    refetchInterval: 15000,
+  });
 
   useEffect(() => {
     const track = async () => {
@@ -269,7 +277,52 @@ export default function Home() {
             </div>
           </div>
 
-          <div className="animate-out space-y-6 [animation-delay:140ms]">
+          <div className="flex flex-col gap-6">
+            {/* NOTICE BOARD SECTION */}
+            {noticesQuery.data && noticesQuery.data.length > 0 && (
+              <div className="animate-rise-in [animation-delay:100ms] space-y-4">
+                <div className="flex items-center justify-between px-2">
+                  <div className="flex items-center gap-2">
+                    <Megaphone className="h-4 w-4 text-emerald-600 animate-bounce" />
+                    <span className="text-[10px] font-black uppercase tracking-[0.2em] text-slate-800">Operational Notices</span>
+                  </div>
+                  <Badge variant="outline" className="text-[9px] border-emerald-200 text-emerald-800 bg-emerald-50/50">Live Matrix</Badge>
+                </div>
+                
+                <div className="grid gap-3">
+                  {noticesQuery.data.map((notice) => (
+                    <Card key={notice._id?.toString()} className={`overflow-hidden border-0 shadow-lg shadow-slate-200/50 transition-all hover:scale-[1.01] ${
+                      notice.type === 'alert' ? 'bg-red-50' : 
+                      notice.type === 'warning' ? 'bg-amber-50' : 
+                      notice.type === 'event' ? 'bg-indigo-50' : 'bg-white/80 backdrop-blur'
+                    }`}>
+                      <div className={`h-1 w-full ${
+                        notice.type === 'alert' ? 'bg-red-500' : 
+                        notice.type === 'warning' ? 'bg-amber-500' : 
+                        notice.type === 'event' ? 'bg-indigo-500' : 'bg-emerald-500'
+                      }`} />
+                      <CardContent className="p-3 flex gap-3">
+                        <div className={`shrink-0 h-8 w-8 rounded-xl flex items-center justify-center ${
+                          notice.type === 'alert' ? 'bg-red-100 text-red-600' : 
+                          notice.type === 'warning' ? 'bg-amber-100 text-amber-600' : 
+                          notice.type === 'event' ? 'bg-indigo-100 text-indigo-600' : 'bg-emerald-100 text-emerald-600'
+                        }`}>
+                          {notice.type === 'alert' ? <AlertTriangle className="h-4 w-4" /> : 
+                           notice.type === 'warning' ? <BellRing className="h-4 w-4" /> : 
+                           <Info className="h-4 w-4" />}
+                        </div>
+                        <div className="min-w-0">
+                          <h4 className="text-[11px] font-black uppercase tracking-wider text-slate-900 truncate">{notice.title}</h4>
+                          <p className="text-[10px] text-slate-600 mt-0.5 leading-relaxed line-clamp-2 font-medium">{notice.content}</p>
+                        </div>
+                      </CardContent>
+                    </Card>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            <div className="animate-out space-y-6 [animation-delay:140ms]">
             <Card className="hero-glow glow-border overflow-hidden rounded-[2rem] border-0 bg-[linear-gradient(140deg,#0d1d16_0%,#174735_52%,#b9811a_100%)] text-white">
               <CardHeader className="pb-2">
                 <div className="flex flex-wrap items-center justify-between gap-3">
@@ -477,6 +530,7 @@ export default function Home() {
                 </div>
               </CardContent>
             </Card>
+            </div>
           </div>
         </section>
       </main>
@@ -534,9 +588,9 @@ export default function Home() {
                 <Ticket className="w-3 h-3" /> {LAYOUT_OPTIONS[layouts[activeLayoutIndex]]?.label || "Layout"}
               </span>
             </div>
-          </div>
         </div>
-      </section>
+          </div>
+        </section>
 
       <footer className="border-t border-white/40 bg-white/70 backdrop-blur-xl">
         <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">

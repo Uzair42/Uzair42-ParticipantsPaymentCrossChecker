@@ -1,3 +1,4 @@
+import { ObjectId } from "mongodb";
 import { z } from "zod";
 import { TRPCError } from "@trpc/server";
 import { publicProcedure, router } from "../_core/trpc";
@@ -29,6 +30,10 @@ import {
   getMessagesByParticipantIdAdmin,
   markMessageReadWithTimestamp,
   getAllVisitors,
+  createNotice,
+  getAllNotices,
+  deleteNotice,
+  updateNotice,
 } from "../mongodb";
 import { deleteFile } from "../cloudinary";
 import { createQRCodePayload, generateQRCodeData } from "../qrcode";
@@ -1200,5 +1205,62 @@ export const adminRouter = router({
           message: "Failed to fetch visitors",
         });
       }
+    }),
+  
+  getNoticesAdmin: publicProcedure
+    .query(async () => {
+      const notices = await getAllNotices(true);
+      return notices.map(n => ({
+        ...n,
+        _id: n._id?.toString(),
+        createdAt: n.createdAt.toISOString(),
+        updatedAt: n.updatedAt.toISOString(),
+      }));
+    }),
+
+  createNotice: publicProcedure
+    .input(z.object({
+      title: z.string().min(1),
+      content: z.string().min(1),
+      type: z.enum(["info", "warning", "alert", "event"]),
+      isActive: z.boolean().default(true),
+      priority: z.number().default(0),
+    }))
+    .mutation(async ({ input }) => {
+      const notice = await createNotice(input);
+      return {
+        ...notice,
+        _id: notice._id?.toString(),
+        createdAt: notice.createdAt.toISOString(),
+        updatedAt: notice.updatedAt.toISOString(),
+      };
+    }),
+
+  updateNotice: publicProcedure
+    .input(z.object({
+      id: z.string(),
+      updates: z.object({
+        title: z.string().optional(),
+        content: z.string().optional(),
+        type: z.enum(["info", "warning", "alert", "event"]).optional(),
+        isActive: z.boolean().optional(),
+        priority: z.number().optional(),
+      })
+    }))
+    .mutation(async ({ input }) => {
+      const notice = await updateNotice(new ObjectId(input.id), input.updates);
+      if (!notice) return null;
+      return {
+        ...notice,
+        _id: notice._id?.toString(),
+        createdAt: notice.createdAt.toISOString(),
+        updatedAt: notice.updatedAt.toISOString(),
+      };
+    }),
+
+  deleteNotice: publicProcedure
+    .input(z.object({ id: z.string() }))
+    .mutation(async ({ input }) => {
+      return deleteNotice(new ObjectId(input.id));
     }),
 });

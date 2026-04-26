@@ -9,7 +9,7 @@ import { Textarea } from "@/components/ui/textarea";
 import {
   Activity, Bell, CheckCircle2, ChevronLeft, ChevronRight,
   Globe, Loader2, MapPin, MessageSquare, RefreshCw,
-  Signal, Smartphone, Users, X, Info, Send,
+  Signal, Smartphone, Users, X, Info, Send, Megaphone, Trash2, Plus, Save,
 } from "lucide-react";
 import { toast } from "sonner";
 import { getAdminSession } from "@/lib/admin-session";
@@ -47,13 +47,24 @@ function FitBounds({ positions }: { positions: [number, number][] }) {
   return null;
 }
 
-function fmtTime(v?: string | null) {
+function fmtTime(v?: string | null | Date) {
   if (!v) return "—";
-  const d = new Date(v);
-  return isNaN(d.getTime()) ? "—" : new Intl.DateTimeFormat("en-US", { dateStyle: "short", timeStyle: "short" }).format(d);
+  try {
+    const d = new Date(v);
+    return isNaN(d.getTime()) ? "—" : new Intl.DateTimeFormat("en-US", { dateStyle: "short", timeStyle: "short" }).format(d);
+  } catch { return "—"; }
 }
 
-type PanelTab = "surveillance" | "messages" | "visitors";
+function safeFormatDistance(v?: string | null | Date) {
+  if (!v) return "—";
+  try {
+    const d = new Date(v);
+    if (isNaN(d.getTime())) return "—";
+    return formatDistanceToNow(d, { addSuffix: true });
+  } catch { return "—"; }
+}
+
+type PanelTab = "surveillance" | "messages" | "visitors" | "notices";
 
 export default function SurveillancePanel() {
   const sessionToken = getAdminSession();
@@ -84,6 +95,19 @@ export default function SurveillancePanel() {
     { limit: 500 },
     { enabled: !!sessionToken, refetchInterval: 10000 }
   );
+
+  const noticesQuery = trpc.admin.getNoticesAdmin.useQuery(
+    undefined,
+    { enabled: !!sessionToken }
+  );
+
+  const createNoticeMutation = trpc.admin.createNotice.useMutation();
+  const updateNoticeMutation = trpc.admin.updateNotice.useMutation();
+  const deleteNoticeMutation = trpc.admin.deleteNotice.useMutation();
+
+  const [editingNotice, setEditingNotice] = useState<any>(null);
+  const [newNotice, setNewNotice] = useState({ title: "", content: "", type: "info" as const, priority: 0, isActive: true });
+  const [isAdding, setIsAdding] = useState(false);
 
   const sendNoteMutation = trpc.admin.sendQuickNote.useMutation();
   const replyMutation = trpc.admin.replyToMessageAsAdmin.useMutation();
@@ -189,6 +213,7 @@ export default function SurveillancePanel() {
             { id: "surveillance" as PanelTab, label: "Surveillance", icon: <Globe className="h-3.5 w-3.5" /> },
             { id: "messages" as PanelTab, label: "Message Center", icon: <MessageSquare className="h-3.5 w-3.5" />, badge: unreadTotal },
             { id: "visitors" as PanelTab, label: "Visitors", icon: <Users className="h-3.5 w-3.5" /> },
+            { id: "notices" as PanelTab, label: "Notice Board", icon: <Megaphone className="h-3.5 w-3.5" /> },
           ]).map(tab => (
             <button key={tab.id} onClick={() => setPanelTab(tab.id)}
               className={`relative flex items-center gap-1.5 px-4 py-1.5 rounded-lg text-xs font-bold transition-all uppercase tracking-wider ${
@@ -259,7 +284,7 @@ export default function SurveillancePanel() {
                           <CardHeader className="pb-2 border-b border-slate-800">
                              <div className="flex justify-between items-start">
                                <p className="text-sm font-bold truncate pr-4 text-slate-100">{p.name}</p>
-                               <Badge className="text-[9px] font-mono bg-slate-800">{formatDistanceToNow(new Date(t.lastUpdated || Date.now()), { addSuffix: true })}</Badge>
+                               <Badge className="text-[9px] font-mono bg-slate-800">{safeFormatDistance(t.lastUpdated)}</Badge>
                              </div>
                           </CardHeader>
                           <CardContent className="pt-3 space-y-2">
@@ -292,7 +317,7 @@ export default function SurveillancePanel() {
                     className={`border transition-all cursor-pointer bg-slate-900 ${selectedVisitorId === v._id ? "border-blue-500" : "border-slate-800 hover:border-slate-700"}`}>
                     <CardHeader className="p-3 border-b border-slate-800 flex flex-row items-center justify-between">
                       <Badge className="bg-blue-500/10 text-blue-400 border-none text-[8px] uppercase">{v.pageType}</Badge>
-                      <span className="text-[9px] text-slate-600 font-mono">{formatDistanceToNow(new Date(v.lastSeenAt), { addSuffix: true })}</span>
+                      <span className="text-[9px] text-slate-600 font-mono">{safeFormatDistance(v.lastSeenAt)}</span>
                     </CardHeader>
                     <CardContent className="p-3 space-y-2">
                       <div className="text-[10px] font-bold text-slate-200">Session: {v.sessionId.split('-').pop()}</div>
@@ -348,24 +373,53 @@ export default function SurveillancePanel() {
                            <Info className="h-3.5 w-3.5 mr-1" /> Intelligence
                          </Button>
                       </div>
-                      <div className="flex-1 overflow-y-auto p-4 space-y-4">
+                      <div className="flex-1 overflow-y-auto p-4 space-y-6">
                          {selectedMessages.map(msg => (
-                            <div key={msg._id} className="flex justify-end">
-                               <div className="max-w-[80%] bg-slate-900 border border-slate-800 rounded-2xl rounded-tr-none p-3 shadow-xl">
-                                  <p className="text-[10px] text-slate-500 mb-1">{msg.subject}</p>
-                                  <p className="text-xs text-slate-300 leading-relaxed">{msg.message}</p>
-                                  <div className="mt-2 text-[9px] font-black uppercase text-slate-600 flex items-center gap-1">
-                                    <CheckCircle2 className={`h-2.5 w-2.5 ${msg.isRead ? "text-emerald-500" : ""}`} />
-                                    {msg.isRead ? "Seen" : "Handled by relay"}
+                            <div key={msg._id} className="space-y-4">
+                               {/* The Original Message */}
+                               <div className="flex justify-end">
+                                  <div className="max-w-[85%] bg-emerald-600/10 border border-emerald-500/20 rounded-2xl rounded-tr-none p-3 shadow-xl">
+                                     <div className="flex items-center justify-between gap-4 mb-1">
+                                        <p className="text-[10px] font-black uppercase text-emerald-400">{msg.subject}</p>
+                                        <p className="text-[8px] text-slate-500 font-mono">{fmtTime(msg.createdAt)}</p>
+                                     </div>
+                                     <p className="text-xs text-slate-200 leading-relaxed">{msg.message}</p>
+                                     <div className="mt-2 text-[9px] font-black uppercase text-slate-600 flex items-center gap-1">
+                                       <CheckCircle2 className={`h-2.5 w-2.5 ${msg.isRead ? "text-emerald-500" : ""}`} />
+                                       {msg.isRead ? `Seen ${msg.readAt ? safeFormatDistance(msg.readAt) : ""}` : "Unread by participant"}
+                                     </div>
                                   </div>
                                </div>
+
+                               {/* The Replies */}
+                               {msg.replies?.map((reply, ridx) => (
+                                 <div key={ridx} className={`flex ${reply.from === 'admin' ? 'justify-end' : 'justify-start'}`}>
+                                    <div className={`max-w-[85%] p-3 rounded-2xl shadow-lg border ${
+                                      reply.from === 'admin' 
+                                        ? 'bg-slate-900 border-slate-800 rounded-tr-none' 
+                                        : 'bg-blue-600/10 border-blue-500/20 rounded-tl-none'
+                                    }`}>
+                                       <div className="flex items-center justify-between gap-4 mb-1">
+                                          <p className={`text-[10px] font-black uppercase ${reply.from === 'admin' ? 'text-slate-500' : 'text-blue-400'}`}>
+                                            {reply.from === 'admin' ? 'You' : 'Participant'}
+                                          </p>
+                                          <p className="text-[8px] text-slate-600 font-mono">{fmtTime(reply.sentAt)}</p>
+                                       </div>
+                                       <p className="text-xs text-slate-300 leading-relaxed">{reply.text}</p>
+                                    </div>
+                                 </div>
+                               ))}
                             </div>
                          ))}
                          <div ref={chatEndRef} />
                       </div>
                       <div className="p-3 border-t border-slate-800 bg-slate-900 flex gap-2">
                          <Textarea value={replyText} onChange={e => setReplyText(e.target.value)} placeholder="Quick reply..." className="bg-black/40 border-slate-800 text-xs min-h-[40px] h-10 py-2" />
-                         <Button onClick={() => handleReply(selectedMessages[selectedMessages.length-1]?._id || "")} className="bg-emerald-600 h-10 px-4">
+                         <Button 
+                            disabled={!selectedMessages.length}
+                            onClick={() => handleReply(selectedMessages[selectedMessages.length-1]?._id || "")} 
+                            className="bg-emerald-600 h-10 px-4"
+                          >
                            <Send className="h-4 w-4" />
                          </Button>
                       </div>
@@ -376,6 +430,130 @@ export default function SurveillancePanel() {
                     </div>
                   )}
                </div>
+            </div>
+          )}
+
+          {panelTab === "notices" && (
+            <div className="p-4 sm:p-6 space-y-6 max-w-4xl mx-auto h-full overflow-y-auto">
+              <div className="flex items-center justify-between">
+                <div>
+                    <h2 className="text-xl font-black text-slate-100 uppercase tracking-widest flex items-center gap-2">
+                        <Megaphone className="h-5 w-5 text-emerald-400" /> Event Notice Board
+                    </h2>
+                    <p className="text-[10px] text-slate-500 font-mono uppercase mt-1">Updates for all visitors & participants</p>
+                </div>
+                <Button onClick={() => setIsAdding(true)} disabled={isAdding} className="bg-emerald-600 hover:bg-emerald-700 h-8 text-xs font-bold gap-2">
+                   <Plus className="h-3.5 w-3.5" /> Add Notice
+                </Button>
+              </div>
+
+              {isAdding && (
+                <Card className="border-emerald-500/30 bg-emerald-500/5 animate-in fade-in slide-in-from-top-4 duration-300">
+                  <CardHeader className="pb-2">
+                    <CardTitle className="text-xs uppercase font-black text-emerald-400">New Broadcast Intelligence</CardTitle>
+                  </CardHeader>
+                  <CardContent className="space-y-4 pt-2">
+                    <div className="grid gap-3 sm:grid-cols-2">
+                      <Input placeholder="Notice Title..." value={newNotice.title} onChange={e => setNewNotice({...newNotice, title: e.target.value})} className="bg-slate-900 border-slate-800 text-xs" />
+                      <div className="flex gap-2">
+                        <select value={newNotice.type} onChange={e => setNewNotice({...newNotice, type: e.target.value as any})} className="flex-1 bg-slate-900 border border-slate-800 rounded-md px-3 py-1 text-xs text-slate-300">
+                          <option value="info">Info</option>
+                          <option value="event">Event</option>
+                          <option value="warning">Warning</option>
+                          <option value="alert">Alert</option>
+                        </select>
+                        <Input type="number" placeholder="Pri" value={newNotice.priority} onChange={e => setNewNotice({...newNotice, priority: parseInt(e.target.value) || 0})} className="w-16 bg-slate-900 border-slate-800 text-xs" />
+                      </div>
+                    </div>
+                    <Textarea placeholder="Content..." value={newNotice.content} onChange={e => setNewNotice({...newNotice, content: e.target.value})} className="bg-slate-900 border-slate-800 text-xs min-h-[80px]" />
+                    <div className="flex justify-end gap-2">
+                      <Button variant="ghost" size="sm" onClick={() => setIsAdding(false)} className="h-8 text-xs">Cancel</Button>
+                      <Button size="sm" onClick={async () => {
+                        try {
+                          await createNoticeMutation.mutateAsync(newNotice);
+                          toast.success("Notice deployed");
+                          setIsAdding(false);
+                          setNewNotice({ title: "", content: "", type: "info", priority: 0, isActive: true });
+                          noticesQuery.refetch();
+                        } catch { toast.error("Deployment failed"); }
+                      }} className="bg-emerald-600 hover:bg-emerald-700 h-8 text-xs font-bold">Deploy Signal</Button>
+                    </div>
+                  </CardContent>
+                </Card>
+              )}
+
+              <div className="space-y-4 pb-12">
+                {noticesQuery.data?.map(notice => (
+                  <Card key={notice._id?.toString()} className={`border-slate-800 bg-slate-900/50 transition-all ${!notice.isActive ? "opacity-50 grayscale" : ""}`}>
+                    <CardContent className="p-4">
+                      {editingNotice?._id === (notice._id as any)?.toString() ? (
+                        <div className="space-y-3">
+                           <Input value={editingNotice.title} onChange={e => setEditingNotice({...editingNotice, title: e.target.value})} className="bg-slate-800 border-slate-700 h-8 text-xs font-bold" />
+                           <Textarea value={editingNotice.content} onChange={e => setEditingNotice({...editingNotice, content: e.target.value})} className="bg-slate-800 border-slate-700 text-xs py-2" />
+                           <div className="flex items-center justify-between">
+                              <div className="flex gap-2">
+                                <select value={editingNotice.type} onChange={e => setEditingNotice({...editingNotice, type: e.target.value as any})} className="bg-slate-800 border border-slate-700 rounded px-2 h-7 text-[10px]">
+                                  <option value="info">Info</option>
+                                  <option value="event">Event</option>
+                                  <option value="warning">Warning</option>
+                                  <option value="alert">Alert</option>
+                                </select>
+                                <label className="flex items-center gap-2 cursor-pointer bg-slate-800 border border-slate-700 px-2 h-7 rounded text-[10px]">
+                                   <input type="checkbox" checked={editingNotice.isActive} onChange={e => setEditingNotice({...editingNotice, isActive: e.target.checked})} />
+                                   Active
+                                </label>
+                              </div>
+                              <div className="flex gap-2">
+                                <Button variant="ghost" size="sm" onClick={() => setEditingNotice(null)} className="h-7 text-[10px]">Cancel</Button>
+                                <Button size="sm" onClick={async () => {
+                                  try {
+                                    await updateNoticeMutation.mutateAsync({ id: (notice._id as any).toString(), updates: { ...editingNotice, _id: undefined } });
+                                    toast.success("Notice updated");
+                                    setEditingNotice(null);
+                                    noticesQuery.refetch();
+                                  } catch { toast.error("Update failed"); }
+                                }} className="bg-emerald-600 h-7 text-[10px]">Save Changes</Button>
+                              </div>
+                           </div>
+                        </div>
+                      ) : (
+                        <div className="flex items-start justify-between gap-4">
+                          <div className="flex-1 space-y-1">
+                            <div className="flex items-center gap-2">
+                               <Badge className={`text-[8px] uppercase tracking-widest ${
+                                 notice.type === 'alert' ? 'bg-red-500/20 text-red-400' :
+                                 notice.type === 'warning' ? 'bg-amber-500/20 text-amber-400' :
+                                 notice.type === 'event' ? 'bg-cyan-500/20 text-cyan-400' :
+                                 'bg-slate-800 text-slate-400'
+                               }`}>{notice.type}</Badge>
+                               <h3 className="text-xs font-black text-slate-100 uppercase tracking-wider">{notice.title}</h3>
+                               {!notice.isActive && <Badge variant="outline" className="text-[8px] uppercase border-slate-700 text-slate-500">Inactive</Badge>}
+                            </div>
+                            <p className="text-xs text-slate-400 leading-relaxed font-mono">{notice.content}</p>
+                            <p className="text-[8px] text-slate-600 uppercase font-bold tracking-tighter">Updated {safeFormatDistance((notice as any).updatedAt || notice.createdAt)}</p>
+                          </div>
+                          <div className="flex flex-col gap-2">
+                            <Button variant="ghost" size="icon" onClick={() => setEditingNotice({...notice})} className="h-8 w-8 text-slate-400 hover:text-emerald-400 hover:bg-emerald-500/10">
+                               <RefreshCw className="h-3.5 w-3.5" />
+                            </Button>
+                            <Button variant="ghost" size="icon" onClick={async () => {
+                              if (confirm("Atomise this notice?")) {
+                                try {
+                                  await deleteNoticeMutation.mutateAsync({ id: (notice._id as any).toString() });
+                                  toast.success("Notice deleted");
+                                  noticesQuery.refetch();
+                                } catch { toast.error("Delete failed"); }
+                              }
+                            }} className="h-8 w-8 text-slate-400 hover:text-red-400 hover:bg-red-500/10">
+                               <Trash2 className="h-3.5 w-3.5" />
+                            </Button>
+                          </div>
+                        </div>
+                      )}
+                    </CardContent>
+                  </Card>
+                ))}
+              </div>
             </div>
           )}
         </div>
@@ -437,10 +615,10 @@ export default function SurveillancePanel() {
                                <div className="flex justify-between"><span className="text-slate-500">IP Axis:</span><span className="text-amber-400 font-mono">{tracking.ip}</span></div>
                                <div className="flex justify-between"><span className="text-slate-500">City:</span><span className="text-slate-300 font-bold">{tracking.city || "—"}</span></div>
                                <div className="flex justify-between"><span className="text-slate-500">Network:</span><span className="text-slate-400 text-[10px] truncate max-w-[120px]">{tracking.network || "—"}</span></div>
-                               {tracking.exactLocation && (
+                               {(tracking as any).exactLocation && (
                                  <div className="pt-2 border-t border-slate-800 mt-2">
-                                    <p className="text-[8px] text-slate-500 uppercase mb-1">Precise Lat/Long ({tracking.exactLocation.source})</p>
-                                    <p className="text-emerald-400 font-mono">{tracking.exactLocation.lat.toFixed(6)}, {tracking.exactLocation.lng.toFixed(6)}</p>
+                                    <p className="text-[8px] text-slate-500 uppercase mb-1">Precise Lat/Long ({(tracking as any).exactLocation.source})</p>
+                                    <p className="text-emerald-400 font-mono">{(tracking as any).exactLocation.lat.toFixed(6)}, {(tracking as any).exactLocation.lng.toFixed(6)}</p>
                                  </div>
                                )}
                             </div>

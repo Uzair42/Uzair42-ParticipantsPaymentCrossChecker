@@ -65,6 +65,14 @@ async function createIndexes(db: Db): Promise<void> {
     await db.collection("visitors").createIndex({ sessionId: 1 }, { unique: true });
     await db.collection("visitors").createIndex({ createdAt: -1 });
 
+    // Notices collection indexes
+    await db.collection("notices").createIndex({ createdAt: -1 });
+    await db.collection("notices").createIndex({ isActive: 1 });
+
+    // Notices collection indexes
+    await db.collection("notices").createIndex({ createdAt: -1 });
+    await db.collection("notices").createIndex({ isActive: 1 });
+
     console.log("[MongoDB] Indexes created successfully");
   } catch (error) {
     console.error("[MongoDB] Index creation failed:", error);
@@ -321,6 +329,17 @@ export interface AdminMessage {
   mentionedName?: string;
   mentionedRollNo?: string;
   createdAt: Date;
+}
+
+export interface Notice {
+  _id?: ObjectId;
+  title: string;
+  content: string;
+  type: "info" | "warning" | "alert" | "event";
+  isActive: boolean;
+  priority: number; // For sorting
+  createdAt: Date;
+  updatedAt: Date;
 }
 
 // Database helper functions
@@ -865,4 +884,59 @@ export async function getAllVisitors(limit: number = 200): Promise<Visitor[]> {
     .sort({ lastSeenAt: -1 })
     .limit(limit)
     .toArray() as Promise<Visitor[]>;
+}
+
+// ─── Notices Board ───
+
+export async function createNotice(
+  notice: Omit<Notice, "_id" | "createdAt" | "updatedAt">
+): Promise<Notice> {
+  const db = await getDb();
+  const now = new Date();
+  const result = await db.collection("notices").insertOne({
+    ...notice,
+    createdAt: now,
+    updatedAt: now,
+  });
+  return {
+    _id: result.insertedId,
+    ...notice,
+    createdAt: now,
+    updatedAt: now,
+  };
+}
+
+export async function getAllNotices(all: boolean = false): Promise<Notice[]> {
+  const db = await getDb();
+  const query = all ? {} : { isActive: true };
+  return db
+    .collection("notices")
+    .find(query)
+    .sort({ priority: -1, createdAt: -1 })
+    .toArray() as Promise<Notice[]>;
+}
+
+export async function deleteNotice(id: ObjectId): Promise<boolean> {
+  const db = await getDb();
+  const result = await db.collection("notices").deleteOne({ _id: id });
+  return result.deletedCount > 0;
+}
+
+export async function updateNotice(
+  id: ObjectId,
+  updates: Partial<Omit<Notice, "_id" | "createdAt">>
+): Promise<Notice | null> {
+  const db = await getDb();
+  const result = await db.collection("notices").findOneAndUpdate(
+    { _id: id },
+    {
+      $set: {
+        ...updates,
+        updatedAt: new Date(),
+      },
+    },
+    { returnDocument: "after" }
+  );
+  const doc = result?.value || result;
+  return doc && doc._id ? (doc as Notice) : null;
 }
