@@ -41,10 +41,24 @@ function FitBounds({ positions }: { positions: [number, number][] }) {
   const map = useMap();
   useEffect(() => {
     if (positions.length > 0) {
-      map.fitBounds(L.latLngBounds(positions.map(([lat, lng]) => L.latLng(lat, lng))).pad(0.3), { maxZoom: 13 });
+      // Increased maxZoom to allow much closer view as requested
+      map.fitBounds(L.latLngBounds(positions.map(([lat, lng]) => L.latLng(lat, lng))).pad(0.3), { maxZoom: 18 });
     }
   }, [positions.length]);
   return null;
+}
+
+function stringToColor(str: string) {
+  let hash = 0;
+  for (let i = 0; i < str.length; i++) {
+    hash = str.charCodeAt(i) + ((hash << 5) - hash);
+  }
+  let color = '#';
+  for (let i = 0; i < 3; i++) {
+    const value = (hash >> (i * 8)) & 0xFF;
+    color += ('00' + value.toString(16)).substr(-2);
+  }
+  return color;
 }
 
 function fmtTime(v?: string | null | Date) {
@@ -134,9 +148,15 @@ export default function SurveillancePanel() {
     .filter(p => p.deviceTracking != null)
     .sort((a, b) => new Date(b.deviceTracking?.lastUpdated || 0).getTime() - new Date(a.deviceTracking?.lastUpdated || 0).getTime());
 
-  const allPositions: [number, number][] = trackedParticipants
+  const participantPositions: [number, number][] = trackedParticipants
     .filter(p => p.deviceTracking?.exactLocation)
     .map(p => [p.deviceTracking!.exactLocation!.lat, p.deviceTracking!.exactLocation!.lng]);
+
+  const visitorPositions: [number, number][] = (visitorsQuery.data || [])
+    .filter(v => v.latitude != null && v.longitude != null)
+    .map(v => [v.latitude!, v.longitude!]);
+
+  const allPositions: [number, number][] = [...participantPositions, ...visitorPositions];
 
   const unreadTotal = allMessages.filter(m => !m.isRead).length;
   const filteredParticipants = search.trim()
@@ -251,18 +271,47 @@ export default function SurveillancePanel() {
                         <MapContainer center={[30, 70]} zoom={3} scrollWheelZoom className="w-full h-full z-0">
                           <TileLayer url="https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}" attribution="Tiles © Esri" />
                           <TileLayer url="https://stamen-tiles.a.ssl.fastly.net/toner-labels/{z}/{x}/{y}.png" opacity={0.6} />
-                          {allPositions.length > 1 && <FitBounds positions={allPositions} />}
+                          {allPositions.length > 0 && <FitBounds positions={allPositions} />}
+                          
+                          {/* Participant Markers */}
                           {trackedParticipants.map(p => {
                             if (!p.deviceTracking?.exactLocation) return null;
                             const loc = p.deviceTracking.exactLocation;
                             const isGps = loc.source === "gps";
+                            const uniqueColor = stringToColor(p._id || "p");
+                            const isVeryRecent = (Date.now() - new Date(p.deviceTracking.lastUpdated || 0).getTime()) < 15000;
+
                             return (
-                              <Marker key={p._id} position={[loc.lat, loc.lng]} icon={createPulseIcon(isGps ? "#10b981" : "#3b82f6")}
+                              <Marker key={p._id} position={[loc.lat, loc.lng]} 
+                                icon={createPulseIcon(isVeryRecent ? "#ef4444" : (isGps ? "#10b981" : uniqueColor))}
                                 eventHandlers={{ click: () => { setSelectedPid(p._id!); setShowDetail(true); setSelectedVisitorId(null); } }}>
                                 <Popup>
                                   <div className="p-1">
                                     <p className="font-black text-sm">{p.name}</p>
                                     <p className="text-xs text-slate-500">{p.rollNumber}</p>
+                                    <p className="text-[10px] text-emerald-400 font-bold uppercase mt-1">Participant</p>
+                                    {isVeryRecent && <span className="inline-block w-2 h-2 rounded-full bg-red-500 animate-pulse ml-1" />}
+                                  </div>
+                                </Popup>
+                              </Marker>
+                            );
+                          })}
+
+                          {/* Visitor Markers */}
+                          {visitorsQuery.data?.map(v => {
+                            if (v.latitude == null || v.longitude == null) return null;
+                            const uniqueColor = stringToColor(v._id || "v");
+                            const isVeryRecent = (Date.now() - new Date(v.lastSeenAt || 0).getTime()) < 15000;
+
+                            return (
+                              <Marker key={v._id} position={[v.latitude, v.longitude]} 
+                                icon={createPulseIcon(isVeryRecent ? "#f59e0b" : uniqueColor)}
+                                eventHandlers={{ click: () => { setSelectedVisitorId(v._id!); setShowDetail(true); setSelectedPid(null); } }}>
+                                <Popup>
+                                  <div className="p-1">
+                                    <p className="font-black text-sm">Visitor {v.sessionId.substring(0, 8)}</p>
+                                    <p className="text-xs text-slate-500">{v.city}, {v.countryCode}</p>
+                                    <p className="text-[10px] text-blue-400 font-bold uppercase mt-1">Visitor ({v.pageType})</p>
                                   </div>
                                 </Popup>
                               </Marker>
@@ -603,6 +652,48 @@ export default function SurveillancePanel() {
                             <p className="text-slate-500 text-[8px] uppercase">Display</p>
                             <p className="text-slate-200 font-bold">{tracking.screenWidth}x{tracking.screenHeight}</p>
                           </div>
+                          <div className="bg-black/30 p-2 rounded-lg border border-slate-800">
+                            <p className="text-slate-500 text-[8px] uppercase">Platform</p>
+                            <p className="text-slate-200 font-bold truncate">{tracking.platform || "N/A"}</p>
+                          </div>
+                          <div className="bg-black/30 p-2 rounded-lg border border-slate-800">
+                            <p className="text-slate-500 text-[8px] uppercase">DPR</p>
+                            <p className="text-slate-200 font-bold">{(tracking.devicePixelRatio || 1).toFixed(2)}x</p>
+                          </div>
+                          <div className="bg-black/30 p-2 rounded-lg border border-slate-800 overflow-hidden">
+                            <p className="text-slate-500 text-[8px] uppercase">Language</p>
+                            <p className="text-slate-200 font-bold truncate text-[10px]">{tracking.language || (tracking.languages?.[0]) || "N/A"}</p>
+                          </div>
+                          <div className="bg-black/30 p-2 rounded-lg border border-slate-800 overflow-hidden">
+                            <p className="text-slate-500 text-[8px] uppercase">Memory</p>
+                            <p className="text-slate-200 font-bold">{tracking.memoryGB ? `${tracking.memoryGB} GB RAM` : "Unknown"}</p>
+                          </div>
+                          <div className="bg-black/30 p-2 rounded-lg border border-slate-800">
+                            <p className="text-slate-500 text-[8px] uppercase">Max Touch</p>
+                            <p className="text-slate-200 font-bold">{tracking.maxTouchPoints || 0} pts</p>
+                          </div>
+                        </div>
+                      </div>
+
+                      <div className="space-y-2">
+                        <p className="text-[9px] font-black text-slate-500 uppercase tracking-widest border-l-2 border-cyan-500 pl-2">Network & Signal</p>
+                        <div className="grid grid-cols-2 gap-2">
+                          <div className="bg-black/30 p-2 rounded-lg border border-slate-800">
+                            <p className="text-slate-500 text-[8px] uppercase">Conn Type</p>
+                            <p className="text-cyan-400 font-bold uppercase text-[10px]">{tracking.connectionType || "Cellular/Ethernet"}</p>
+                          </div>
+                          <div className="bg-black/30 p-2 rounded-lg border border-slate-800">
+                            <p className="text-slate-500 text-[8px] uppercase">Effective</p>
+                            <p className="text-cyan-400 font-bold uppercase text-[10px]">{tracking.connectionEffectiveType || "High Speed"}</p>
+                          </div>
+                          <div className="bg-black/30 p-2 rounded-lg border border-slate-800">
+                            <p className="text-slate-500 text-[8px] uppercase">Latency</p>
+                            <p className="text-cyan-400 font-bold">{tracking.connectionRtt ? `${tracking.connectionRtt}ms` : "Low Lat"}</p>
+                          </div>
+                          <div className="bg-black/30 p-2 rounded-lg border border-slate-800">
+                            <p className="text-slate-500 text-[8px] uppercase">Bandwidth</p>
+                            <p className="text-cyan-400 font-bold">{tracking.connectionDownlink ? `${tracking.connectionDownlink}Mbps` : "Unmetered"}</p>
+                          </div>
                         </div>
                       </div>
 
@@ -611,7 +702,8 @@ export default function SurveillancePanel() {
                         <div className="bg-black/30 p-3 rounded-lg border border-slate-800 space-y-2">
                           <div className="flex justify-between"><span className="text-slate-500">IP Axis:</span><span className="text-amber-400 font-mono">{tracking.ip}</span></div>
                           <div className="flex justify-between"><span className="text-slate-500">City:</span><span className="text-slate-300 font-bold">{tracking.city || "—"}</span></div>
-                          <div className="flex justify-between"><span className="text-slate-500">Network:</span><span className="text-slate-400 text-[10px] truncate max-w-[120px]">{tracking.network || "—"}</span></div>
+                          <div className="flex justify-between"><span className="text-slate-500">ISP:</span><span className="text-slate-400 text-[10px] truncate max-w-[120px]">{tracking.isp || tracking.org || tracking.network || "—"}</span></div>
+                          <div className="flex justify-between"><span className="text-slate-500">Timezone:</span><span className="text-slate-400 text-[10px]">{tracking.timezone || "—"}</span></div>
                           {(tracking as any).exactLocation && (
                             <div className="pt-2 border-t border-slate-800 mt-2">
                               <p className="text-[8px] text-slate-500 uppercase mb-1">Precise Lat/Long ({(tracking as any).exactLocation.source})</p>

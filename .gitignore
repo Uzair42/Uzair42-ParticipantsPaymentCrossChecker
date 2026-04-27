@@ -2,6 +2,13 @@
 **/node_modules
 .pnpm-store/
 
+.axon/
+.agent/
+.codex/
+.claude/
+.mauus-logs/
+
+
 # Build outputs
 dist/
 build/

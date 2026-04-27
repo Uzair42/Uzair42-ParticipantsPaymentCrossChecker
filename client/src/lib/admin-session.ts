@@ -1,5 +1,5 @@
-const ADMIN_EMAIL = "murraycollege@gmail.com";
-const ADMIN_PASSWORD = "Party2026GMCIT_Honey";
+const ADMIN_EMAIL = "murraycollegeit@gmail.com";
+const ADMIN_PASSWORD = "ar.45";
 const ADMIN_SESSION_KEY = "admin-session";
 
 type AdminSession = {

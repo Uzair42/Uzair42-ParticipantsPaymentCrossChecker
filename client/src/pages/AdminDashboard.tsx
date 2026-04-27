@@ -1324,9 +1324,9 @@ export default function AdminDashboard() {
                   </div>
                 )}
 
-                {(selectedPayment.status === "pending" || selectedPayment.status === "approved") && (
+                {(selectedPayment.status === "pending" || selectedPayment.status === "approved" || selectedPayment.status === "rejected") && (
                   <div className="space-y-3 border-t pt-4">
-                    {selectedPayment.status === "pending" ? (
+                    {(selectedPayment.status === "pending" || selectedPayment.status === "rejected") ? (
                       <Button
                         onClick={() => selectedPayment._id && handleApprove(selectedPayment._id.toString())}
                         disabled={processingIds.has(selectedPayment._id?.toString() || "") || !eventReady || selectedPayment.duplicateReview?.hasConflict}
@@ -1340,7 +1340,7 @@ export default function AdminDashboard() {
                         ) : (
                           <>
                             <CheckCircle2 className="mr-2 h-4 w-4" />
-                            Approve Payment
+                            {selectedPayment.status === "rejected" ? "Re-Approve Payment" : "Approve Payment"}
                           </>
                         )}
                       </Button>
