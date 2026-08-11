@@ -3,9 +3,8 @@ import { Button } from "@/components/ui/button";
 import { CalendarDays, Clock3, Loader2, MapPin, ShieldCheck, Download, Image as ImageIcon, Palette } from "lucide-react";
 import { QRCodeSVG } from "qrcode.react";
 import { toast } from "sonner";
-import { toPng } from "html-to-image";
-import { jsPDF } from "jspdf";
-import { CardDesignPreferences, COLOR_SCHEMES, BORDER_STYLES } from "@/types/cardDesigns";
+import type { CardDesignPreferences } from "@/types/cardDesigns";
+import { COLOR_SCHEMES, BORDER_STYLES } from "@/types/cardDesigns";
 import { CardDesignSelector } from "./CardDesignSelector";
 
 interface InvitationCardProps {
@@ -110,6 +109,7 @@ export function InvitationCard({
     if (!cardRef.current) return;
     try {
       setExportingImage(true);
+      const { toPng } = await import("html-to-image");
       const dataUrl = await toPng(cardRef.current, { cacheBust: true, quality: 1, pixelRatio: 2 });
       const link = document.createElement("a");
       link.href = dataUrl;
@@ -129,13 +129,17 @@ export function InvitationCard({
     if (!cardRef.current) return;
     try {
       setExportingPDF(true);
+      const [{ toPng }, { jsPDF }] = await Promise.all([
+        import("html-to-image"),
+        import("jspdf"),
+      ]);
       const dataUrl = await toPng(cardRef.current, { cacheBust: true, quality: 1, pixelRatio: 2 });
       const pdf = new jsPDF({
-        orientation: 'landscape',
-        unit: 'px',
-        format: [1000, 562.5]
+        orientation: "landscape",
+        unit: "px",
+        format: [1000, 562.5],
       });
-      pdf.addImage(dataUrl, 'PNG', 0, 0, 1000, 562.5);
+      pdf.addImage(dataUrl, "PNG", 0, 0, 1000, 562.5);
       pdf.save(`${fileBaseName}.pdf`);
       toast.success("PDF downloaded successfully.");
     } catch (error) {

@@ -167,6 +167,43 @@ export default defineConfig({
   build: {
     outDir: path.resolve(import.meta.dirname, "dist/public"),
     emptyOutDir: true,
+    chunkSizeWarningLimit: 700,
+    rollupOptions: {
+      output: {
+        manualChunks(id) {
+          if (!id.includes("node_modules")) {
+            return;
+          }
+
+          if (id.includes("react") || id.includes("react-dom") || id.includes("wouter")) {
+            return "vendor-react";
+          }
+          if (id.includes("leaflet") || id.includes("react-leaflet")) {
+            return "vendor-leaflet";
+          }
+          if (id.includes("html-to-image")) {
+            return "vendor-html-to-image";
+          }
+          if (id.includes("jspdf")) {
+            return "vendor-jspdf";
+          }
+          if (id.includes("qrcode.react") || id.includes("qrcode")) {
+            return "vendor-qrcode";
+          }
+          if (id.includes("html2canvas") || id.includes("dompurify")) {
+            return "vendor-html2canvas";
+          }
+          if (id.includes("lucide-react") || id.includes("framer-motion") || id.includes("@radix-ui")) {
+            return "vendor-ui";
+          }
+          if (id.includes("@tanstack") || id.includes("@trpc") || id.includes("axios") || id.includes("superjson")) {
+            return "vendor-data";
+          }
+
+          return "vendor";
+        },
+      },
+    },
   },
   server: {
     host: true,
