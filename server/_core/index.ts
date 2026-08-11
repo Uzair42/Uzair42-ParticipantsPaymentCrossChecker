@@ -6,7 +6,6 @@ import { createExpressMiddleware } from "@trpc/server/adapters/express";
 import { registerStorageProxy } from "./storageProxy";
 import { appRouter } from "../routers";
 import { createContext } from "./context";
-import { serveStatic, setupVite } from "./vite";
 import { generateCardPDF, generateCardImage } from "../export/cardGenerator";
 import { generateCardPDF as generateCardPDFDesign, generateCardImage as generateCardImageDesign } from "../export/cardDesignGenerator";
 
@@ -91,7 +90,6 @@ async function setupServer() {
       createContext,
     })
   );
-  );
 }
 
 // Initialize the app endpoints
@@ -101,6 +99,7 @@ setupServer().catch(console.error);
 if (!process.env.VERCEL) {
   async function startLocalServer() {
     const server = createServer(app);
+    const { setupVite, serveStatic } = await import("./vite");
     
     // development mode uses Vite, production mode uses static files
     if (process.env.NODE_ENV === "development") {
